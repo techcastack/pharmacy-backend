@@ -1,0 +1,35 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Gateway;
+use Illuminate\Database\Seeder;
+
+class GatewaySeeder extends Seeder
+{
+    /**
+     * Run the database seeds.
+     * Note: Configure real gateway credentials via Admin Settings or environment variables.
+     */
+    public function run(): void
+    {
+        $gateways = [
+            ['name' => 'Stripe', 'currency_id' => 4, 'mode' => 1, 'status' => '1', 'charge' => '2', 'image' => null, 'data' => json_encode(['stripe_key' => env('STRIPE_KEY', ''), 'stripe_secret' => env('STRIPE_SECRET', '')]), 'manual_data' => null, 'is_manual' => '0', 'accept_img' => '0', 'namespace' => 'App\\Library\\StripeGateway', 'phone_required' => 0, 'instructions' => null, 'created_at' => '2024-02-18 17:45:52', 'updated_at' => '2024-02-18 17:54:44'],
+            ['name' => 'Mollie', 'currency_id' => 4, 'mode' => 1, 'status' => '1', 'charge' => '2', 'image' => null, 'data' => json_encode(['api_key' => env('MOLLIE_API_KEY', '')]), 'manual_data' => null, 'is_manual' => '0', 'accept_img' => '0', 'namespace' => 'App\\Library\\Mollie', 'phone_required' => 0, 'instructions' => null, 'created_at' => '2024-02-18 17:45:52', 'updated_at' => '2024-02-18 17:54:44'],
+            ['name' => 'Paypal', 'currency_id' => 4, 'mode' => 1, 'status' => '1', 'charge' => '2', 'image' => null, 'data' => json_encode(['client_id' => env('PAYPAL_CLIENT_ID', ''), 'client_secret' => env('PAYPAL_CLIENT_SECRET', '')]), 'manual_data' => null, 'is_manual' => '0', 'accept_img' => '0', 'namespace' => 'App\\Library\\Paypal', 'phone_required' => 0, 'instructions' => null, 'created_at' => '2024-02-18 17:45:52', 'updated_at' => '2024-02-18 17:54:44'],
+            ['name' => 'Paystack', 'currency_id' => 98, 'mode' => 1, 'status' => '1', 'charge' => '2', 'image' => null, 'data' => json_encode(['public_key' => env('PAYSTACK_PUBLIC_KEY', ''), 'secret_key' => env('PAYSTACK_SECRET_KEY', '')]), 'manual_data' => null, 'is_manual' => '0', 'accept_img' => '0', 'namespace' => 'App\\Library\\Paystack', 'phone_required' => 0, 'instructions' => null, 'created_at' => '2024-02-18 17:45:52', 'updated_at' => '2024-02-18 17:54:44'],
+            ['name' => 'Razorpay', 'currency_id' => 60, 'mode' => 1, 'status' => '1', 'charge' => '2', 'image' => null, 'data' => json_encode(['key_id' => env('RAZORPAY_KEY_ID', ''), 'key_secret' => env('RAZORPAY_KEY_SECRET', '')]), 'manual_data' => null, 'is_manual' => '0', 'accept_img' => '0', 'namespace' => 'App\\Library\\Razorpay', 'phone_required' => 0, 'instructions' => null, 'created_at' => '2024-02-18 17:45:52', 'updated_at' => '2024-02-18 17:54:44'],
+            ['name' => 'Instamojo', 'currency_id' => 60, 'mode' => 1, 'status' => '1', 'charge' => '2', 'image' => null, 'data' => json_encode(['x_api_key' => env('INSTAMOJO_API_KEY', ''), 'x_auth_token' => env('INSTAMOJO_AUTH_TOKEN', '')]), 'manual_data' => null, 'is_manual' => '0', 'accept_img' => '0', 'namespace' => 'App\\Library\\Instamojo', 'phone_required' => 1, 'instructions' => null, 'created_at' => '2024-02-18 17:45:52', 'updated_at' => '2024-02-18 17:54:44'],
+            ['name' => 'Toyyibpay', 'currency_id' => 82, 'mode' => 1, 'status' => '1', 'charge' => '2', 'image' => null, 'data' => json_encode(['user_secret_key' => env('TOYYIBPAY_SECRET_KEY', ''), 'cateogry_code' => env('TOYYIBPAY_CATEGORY_CODE', '')]), 'manual_data' => null, 'is_manual' => '0', 'accept_img' => '0', 'namespace' => 'App\\Library\\Toyyibpay', 'phone_required' => 1, 'instructions' => null, 'created_at' => '2024-02-18 17:45:52', 'updated_at' => '2024-02-18 17:54:44'],
+            ['name' => 'Flutterwave', 'currency_id' => 98, 'mode' => 1, 'status' => '1', 'charge' => '2', 'image' => null, 'data' => json_encode(['public_key' => env('FLUTTERWAVE_PUBLIC_KEY', ''), 'secret_key' => env('FLUTTERWAVE_SECRET_KEY', ''), 'encryption_key' => env('FLUTTERWAVE_ENCRYPTION_KEY', ''), 'payment_options' => 'card']), 'manual_data' => null, 'is_manual' => '0', 'accept_img' => '0', 'namespace' => 'App\\Library\\Flutterwave', 'phone_required' => 0, 'instructions' => null, 'created_at' => '2024-02-18 17:45:52', 'updated_at' => '2024-02-18 17:54:44'],
+            ['name' => 'Thawani', 'currency_id' => 101, 'mode' => 1, 'status' => '1', 'charge' => '2', 'image' => null, 'data' => json_encode(['secret_key' => env('THAWANI_SECRET_KEY', ''), 'publishable_key' => env('THAWANI_PUBLISHABLE_KEY', '')]), 'manual_data' => null, 'is_manual' => '0', 'accept_img' => '0', 'namespace' => 'App\\Library\\Thawani', 'phone_required' => 1, 'instructions' => null, 'created_at' => '2024-02-18 17:45:52', 'updated_at' => '2024-02-18 17:54:44'],
+            ['name' => 'Mercadopago', 'currency_id' => 4, 'mode' => 1, 'status' => '1', 'charge' => '2', 'image' => null, 'data' => json_encode(['secret_key' => env('MERCADOPAGO_SECRET_KEY', ''), 'public_key' => env('MERCADOPAGO_PUBLIC_KEY', '')]), 'manual_data' => null, 'is_manual' => '0', 'accept_img' => '0', 'namespace' => 'App\\Library\\Mercado', 'phone_required' => 0, 'instructions' => null, 'created_at' => '2024-02-18 17:45:52', 'updated_at' => '2024-02-18 17:54:44'],
+            ['name' => 'Paytm', 'currency_id' => 60, 'mode' => 1, 'status' => '1', 'charge' => '2', 'image' => null, 'data' => json_encode(['merchant_id' => env('PAYTM_MERCHANT_ID', ''), 'merchant_key' => env('PAYTM_MERCHANT_KEY', ''), 'channel' => 'WEB', 'industry_type' => 'Retail', 'website' => 'WEBSTAGING']), 'manual_data' => null, 'is_manual' => '0', 'accept_img' => '0', 'namespace' => 'App\\Library\\Paytm', 'phone_required' => 0, 'instructions' => null, 'created_at' => '2024-02-18 17:45:52', 'updated_at' => '2024-02-18 17:54:44'],
+            ['name' => 'Tap Payment', 'currency_id' => 116, 'mode' => 1, 'status' => '1', 'charge' => 2, 'image' => null, 'data' => json_encode(['secret_key' => env('TAP_SECRET_KEY', ''), 'currency' => 'SAR']), 'manual_data' => null, 'is_manual' => '0', 'accept_img' => '0', 'namespace' => 'App\\Library\\TapPayment', 'phone_required' => 0, 'instructions' => null, 'created_at' => '2024-02-18 17:45:52', 'updated_at' => '2024-02-18 17:54:44'],
+            ['name' => 'Sslcommerz', 'currency_id' => 14, 'mode' => 1, 'status' => '1', 'charge' => '1', 'image' => null, 'data' => json_encode(['store_id' => env('SSLCOMMERZ_STORE_ID', ''), 'store_password' => env('SSLCOMMERZ_STORE_PASSWORD', '')]), 'manual_data' => null, 'is_manual' => '0', 'accept_img' => '0', 'namespace' => 'App\\Library\\SslCommerz', 'phone_required' => 0, 'instructions' => null, 'created_at' => '2024-02-18 17:45:52', 'updated_at' => '2024-02-18 17:45:52'],
+            ['name' => 'Manual', 'currency_id' => 4, 'mode' => 1, 'status' => '1', 'charge' => '0', 'image' => null, 'data' => '', 'manual_data' => json_encode(['label' => ['Bank Name', 'Transaction ID'], 'is_required' => ['1', '1']]), 'is_manual' => '1', 'accept_img' => '1', 'namespace' => 'App\\Library\\StripeGateway', 'phone_required' => 0, 'instructions' => null, 'created_at' => '2024-02-18 17:45:52', 'updated_at' => '2024-02-18 18:24:39'],
+        ];
+
+        Gateway::insert($gateways);
+    }
+}
