@@ -210,7 +210,13 @@ Route::prefix('spa/business')->middleware(['auth:sanctum', 'business.api'])->gro
     Route::get('/loss-profit', [SpaBusiness\AccountingController::class, 'lossProfit']);
 
     // Reports
+    Route::get('/reports/audit-live', [SpaBusiness\ReportController::class, 'liveAudit']);
     Route::get('/reports/{type}', [SpaBusiness\ReportController::class, 'show']);
+
+    // Cash Shifts & Day-End Handover
+    Route::get('/shifts', [SpaBusiness\CashShiftController::class, 'index']);
+    Route::post('/shifts/open', [SpaBusiness\CashShiftController::class, 'open']);
+    Route::post('/shifts/{cashShift}/close', [SpaBusiness\CashShiftController::class, 'close']);
 
     // Store Settings, Staff, Payment Types, Taxes, Subscriptions
     Route::get('/staff', [SpaBusiness\StoreSettingsController::class, 'staff']);

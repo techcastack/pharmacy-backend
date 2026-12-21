@@ -40,6 +40,11 @@ class Sale extends Model
         'rounding_amount',
         'rounding_option',
         'type',
+        'prescriber_name',
+        'prescriber_reg_no',
+        'rx_patient_name',
+        'rx_patient_age_gender',
+        'cash_shift_id',
         'actual_total_amount',
         'bill_date',
     ];

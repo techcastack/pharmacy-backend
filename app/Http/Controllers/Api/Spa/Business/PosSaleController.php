@@ -143,6 +143,10 @@ class PosSaleController extends Controller
             'receive_amount' => ['nullable', 'numeric', 'min:0'],
             'saleDate' => ['nullable', 'date'],
             'note' => ['nullable', 'string', 'max:500'],
+            'prescriber_name' => ['nullable', 'string', 'max:120'],
+            'prescriber_reg_no' => ['nullable', 'string', 'max:60'],
+            'rx_patient_name' => ['nullable', 'string', 'max:120'],
+            'rx_patient_age_gender' => ['nullable', 'string', 'max:40'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'exists:products,id'],
             'items.*.stock_id' => ['required', 'exists:stocks,id'],
@@ -256,10 +260,19 @@ class PosSaleController extends Controller
                 $party->update(['due' => $party->due + $dueAmount]);
             }
 
+            $openShiftId = \App\Models\CashShift::where('business_id', $businessId)
+                ->where('status', 'open')
+                ->value('id');
+
             $sale = Sale::create([
                 'user_id' => $request->user()->id,
                 'business_id' => $businessId,
+                'cash_shift_id' => $openShiftId,
                 'type' => 'sale',
+                'prescriber_name' => !empty($validated['prescriber_name']) ? trim($validated['prescriber_name']) : null,
+                'prescriber_reg_no' => !empty($validated['prescriber_reg_no']) ? trim($validated['prescriber_reg_no']) : null,
+                'rx_patient_name' => !empty($validated['rx_patient_name']) ? trim($validated['rx_patient_name']) : null,
+                'rx_patient_age_gender' => !empty($validated['rx_patient_age_gender']) ? trim($validated['rx_patient_age_gender']) : null,
                 'party_id' => $validated['party_id'] ?? null,
                 'saleDate' => $validated['saleDate'] ?? now(),
                 'tax_id' => $validated['tax_id'] ?? null,
