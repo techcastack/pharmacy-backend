@@ -385,6 +385,8 @@ class AuthController extends Controller
             'image' => $user->image,
             'lang' => $user->lang ?? 'en',
             'business_id' => $user->business_id,
+            'hms_doctor_id' => $user->hms_doctor_id,
+            'staff_preset' => $user->staff_preset,
             'business' => $user->business ? [
                 'id' => $user->business->id,
                 'companyName' => $user->business->companyName,

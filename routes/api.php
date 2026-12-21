@@ -251,7 +251,7 @@ Route::prefix('spa/business')->middleware(['auth:sanctum', 'business.api'])->gro
     Route::get('/notifications', [SpaBusiness\StoreSettingsController::class, 'notifications']);
     Route::post('/notifications/read-all', [SpaBusiness\StoreSettingsController::class, 'readAllNotifications']);
 
-    // Hospital Management System (HMS) — strictly gated by app_mode = 'hospital'
+    // Hospital Management System (HMS) — strictly gated by app_mode = 'hospital' + per-module RBAC
     Route::middleware('hospital.mode')->prefix('hms')->group(function () {
         Route::get('/ping', function (\Illuminate\Http\Request $request) {
             return response()->json([
@@ -261,78 +261,142 @@ Route::prefix('spa/business')->middleware(['auth:sanctum', 'business.api'])->gro
             ]);
         });
 
+        // Hospital Dashboard
+        Route::get('/dashboard', [SpaBusiness\HmsDashboardController::class, 'index'])
+            ->middleware('biz.perm:hms-dashboard,read');
         Route::get('/overview', [SpaBusiness\HmsCoreController::class, 'overview']);
 
-        // Departments
-        Route::get('/departments', [SpaBusiness\HmsCoreController::class, 'departments']);
-        Route::post('/departments', [SpaBusiness\HmsCoreController::class, 'storeDepartment']);
-        Route::put('/departments/{department}', [SpaBusiness\HmsCoreController::class, 'updateDepartment']);
-        Route::patch('/departments/{department}/status', [SpaBusiness\HmsCoreController::class, 'toggleDepartment']);
-        Route::delete('/departments/{department}', [SpaBusiness\HmsCoreController::class, 'destroyDepartment']);
+        // Housekeeping & Facility
+        Route::get('/housekeeping', [SpaBusiness\HmsDashboardController::class, 'housekeeping'])
+            ->middleware('biz.perm:hms-housekeeping|hms-ipd,read');
+        Route::post('/housekeeping', [SpaBusiness\HmsDashboardController::class, 'storeHousekeeping'])
+            ->middleware('biz.perm:hms-housekeeping,create');
+        Route::patch('/housekeeping/{task}/status', [SpaBusiness\HmsDashboardController::class, 'updateHousekeepingStatus'])
+            ->middleware('biz.perm:hms-housekeeping,update');
+        Route::delete('/housekeeping/{task}', [SpaBusiness\HmsDashboardController::class, 'destroyHousekeeping'])
+            ->middleware('biz.perm:hms-housekeeping,delete');
 
-        // Doctors
+        // Departments (read allowed for HMS staff lookups; write requires hms-setup)
+        Route::get('/departments', [SpaBusiness\HmsCoreController::class, 'departments']);
+        Route::post('/departments', [SpaBusiness\HmsCoreController::class, 'storeDepartment'])
+            ->middleware('biz.perm:hms-setup,create');
+        Route::put('/departments/{department}', [SpaBusiness\HmsCoreController::class, 'updateDepartment'])
+            ->middleware('biz.perm:hms-setup,update');
+        Route::patch('/departments/{department}/status', [SpaBusiness\HmsCoreController::class, 'toggleDepartment'])
+            ->middleware('biz.perm:hms-setup,update');
+        Route::delete('/departments/{department}', [SpaBusiness\HmsCoreController::class, 'destroyDepartment'])
+            ->middleware('biz.perm:hms-setup,delete');
+
+        // Doctors (read allowed for HMS staff lookups; write requires hms-setup)
         Route::get('/doctors', [SpaBusiness\HmsCoreController::class, 'doctors']);
-        Route::post('/doctors', [SpaBusiness\HmsCoreController::class, 'storeDoctor']);
-        Route::put('/doctors/{doctor}', [SpaBusiness\HmsCoreController::class, 'updateDoctor']);
-        Route::patch('/doctors/{doctor}/status', [SpaBusiness\HmsCoreController::class, 'toggleDoctor']);
-        Route::delete('/doctors/{doctor}', [SpaBusiness\HmsCoreController::class, 'destroyDoctor']);
+        Route::post('/doctors', [SpaBusiness\HmsCoreController::class, 'storeDoctor'])
+            ->middleware('biz.perm:hms-setup,create');
+        Route::put('/doctors/{doctor}', [SpaBusiness\HmsCoreController::class, 'updateDoctor'])
+            ->middleware('biz.perm:hms-setup,update');
+        Route::patch('/doctors/{doctor}/status', [SpaBusiness\HmsCoreController::class, 'toggleDoctor'])
+            ->middleware('biz.perm:hms-setup,update');
+        Route::delete('/doctors/{doctor}', [SpaBusiness\HmsCoreController::class, 'destroyDoctor'])
+            ->middleware('biz.perm:hms-setup,delete');
 
         // Patients (UHID)
-        Route::get('/patients', [SpaBusiness\HmsCoreController::class, 'patients']);
-        Route::post('/patients', [SpaBusiness\HmsCoreController::class, 'storePatient']);
-        Route::get('/patients/{patient}', [SpaBusiness\HmsCoreController::class, 'showPatient']);
-        Route::put('/patients/{patient}', [SpaBusiness\HmsCoreController::class, 'updatePatient']);
-        Route::delete('/patients/{patient}', [SpaBusiness\HmsCoreController::class, 'destroyPatient']);
+        Route::get('/patients', [SpaBusiness\HmsCoreController::class, 'patients'])
+            ->middleware('biz.perm:hms-patients|hms-opd|hms-ipd|hms-lab|hms-billing,read');
+        Route::post('/patients', [SpaBusiness\HmsCoreController::class, 'storePatient'])
+            ->middleware('biz.perm:hms-patients,create');
+        Route::get('/patients/{patient}', [SpaBusiness\HmsCoreController::class, 'showPatient'])
+            ->middleware('biz.perm:hms-patients|hms-opd|hms-ipd|hms-lab|hms-billing,read');
+        Route::put('/patients/{patient}', [SpaBusiness\HmsCoreController::class, 'updatePatient'])
+            ->middleware('biz.perm:hms-patients,update');
+        Route::delete('/patients/{patient}', [SpaBusiness\HmsCoreController::class, 'destroyPatient'])
+            ->middleware('biz.perm:hms-patients,delete');
 
         // OPD Appointments, Queue, Vitals & e-Prescriptions
-        Route::get('/opd/meta', [SpaBusiness\HmsOpdController::class, 'meta']);
-        Route::get('/appointments', [SpaBusiness\HmsOpdController::class, 'appointments']);
-        Route::post('/appointments', [SpaBusiness\HmsOpdController::class, 'storeAppointment']);
-        Route::patch('/appointments/{appointment}/status', [SpaBusiness\HmsOpdController::class, 'updateAppointmentStatus']);
-        Route::patch('/appointments/{appointment}/vitals', [SpaBusiness\HmsOpdController::class, 'updateVitals']);
+        Route::get('/opd/meta', [SpaBusiness\HmsOpdController::class, 'meta'])
+            ->middleware('biz.perm:hms-opd|hms-rx|hms-patients,read');
+        Route::get('/appointments', [SpaBusiness\HmsOpdController::class, 'appointments'])
+            ->middleware('biz.perm:hms-opd|hms-patients,read');
+        Route::post('/appointments', [SpaBusiness\HmsOpdController::class, 'storeAppointment'])
+            ->middleware('biz.perm:hms-opd,create');
+        Route::patch('/appointments/{appointment}/status', [SpaBusiness\HmsOpdController::class, 'updateAppointmentStatus'])
+            ->middleware('biz.perm:hms-opd,update');
+        Route::patch('/appointments/{appointment}/vitals', [SpaBusiness\HmsOpdController::class, 'updateVitals'])
+            ->middleware('biz.perm:hms-opd,update');
 
-        Route::get('/prescriptions', [SpaBusiness\HmsOpdController::class, 'prescriptions']);
-        Route::post('/prescriptions', [SpaBusiness\HmsOpdController::class, 'storePrescription']);
-        Route::get('/prescriptions/{prescription}/pos-payload', [SpaBusiness\HmsOpdController::class, 'posPayload']);
+        Route::get('/prescriptions', [SpaBusiness\HmsOpdController::class, 'prescriptions'])
+            ->middleware('biz.perm:hms-rx|hms-opd|sales,read');
+        Route::post('/prescriptions', [SpaBusiness\HmsOpdController::class, 'storePrescription'])
+            ->middleware('biz.perm:hms-rx,create');
+        Route::get('/prescriptions/{prescription}/pos-payload', [SpaBusiness\HmsOpdController::class, 'posPayload'])
+            ->middleware('biz.perm:hms-rx|sales,read');
 
         // IPD Wards, Beds Board, Admissions & Nursing Notes
-        Route::get('/ipd/board', [SpaBusiness\HmsIpdController::class, 'board']);
-        Route::post('/wards', [SpaBusiness\HmsIpdController::class, 'storeWard']);
-        Route::delete('/wards/{ward}', [SpaBusiness\HmsIpdController::class, 'destroyWard']);
-        Route::post('/beds', [SpaBusiness\HmsIpdController::class, 'storeBed']);
-        Route::patch('/beds/{bed}/status', [SpaBusiness\HmsIpdController::class, 'toggleBedStatus']);
+        Route::get('/ipd/board', [SpaBusiness\HmsIpdController::class, 'board'])
+            ->middleware('biz.perm:hms-ipd|hms-dashboard,read');
+        Route::post('/wards', [SpaBusiness\HmsIpdController::class, 'storeWard'])
+            ->middleware('biz.perm:hms-ipd,create');
+        Route::delete('/wards/{ward}', [SpaBusiness\HmsIpdController::class, 'destroyWard'])
+            ->middleware('biz.perm:hms-ipd,delete');
+        Route::post('/beds', [SpaBusiness\HmsIpdController::class, 'storeBed'])
+            ->middleware('biz.perm:hms-ipd,create');
+        Route::patch('/beds/{bed}/status', [SpaBusiness\HmsIpdController::class, 'toggleBedStatus'])
+            ->middleware('biz.perm:hms-ipd,update');
 
-        Route::get('/admissions', [SpaBusiness\HmsIpdController::class, 'admissions']);
-        Route::post('/admissions', [SpaBusiness\HmsIpdController::class, 'admit']);
-        Route::post('/admissions/{admission}/transfer', [SpaBusiness\HmsIpdController::class, 'transfer']);
-        Route::post('/admissions/{admission}/discharge', [SpaBusiness\HmsIpdController::class, 'discharge']);
-        Route::get('/admissions/{admission}/notes', [SpaBusiness\HmsIpdController::class, 'notes']);
-        Route::post('/admissions/{admission}/notes', [SpaBusiness\HmsIpdController::class, 'storeNote']);
+        Route::get('/admissions', [SpaBusiness\HmsIpdController::class, 'admissions'])
+            ->middleware('biz.perm:hms-ipd|hms-billing,read');
+        Route::post('/admissions', [SpaBusiness\HmsIpdController::class, 'admit'])
+            ->middleware('biz.perm:hms-ipd,create');
+        Route::post('/admissions/{admission}/transfer', [SpaBusiness\HmsIpdController::class, 'transfer'])
+            ->middleware('biz.perm:hms-ipd,update');
+        Route::post('/admissions/{admission}/discharge', [SpaBusiness\HmsIpdController::class, 'discharge'])
+            ->middleware('biz.perm:hms-ipd,update');
+        Route::get('/admissions/{admission}/notes', [SpaBusiness\HmsIpdController::class, 'notes'])
+            ->middleware('biz.perm:hms-ipd,read');
+        Route::post('/admissions/{admission}/notes', [SpaBusiness\HmsIpdController::class, 'storeNote'])
+            ->middleware('biz.perm:hms-ipd,create');
 
         // Hospital Pharmacy: Ward Indents & Discharge Medicine Returns
-        Route::get('/indents/meta', [SpaBusiness\HmsIndentController::class, 'meta']);
-        Route::get('/indents', [SpaBusiness\HmsIndentController::class, 'index']);
-        Route::post('/indents', [SpaBusiness\HmsIndentController::class, 'store']);
-        Route::post('/indents/{indent}/issue', [SpaBusiness\HmsIndentController::class, 'issue']);
-        Route::post('/indents/{indent}/return', [SpaBusiness\HmsIndentController::class, 'returnItems']);
-        Route::patch('/indents/{indent}/cancel', [SpaBusiness\HmsIndentController::class, 'cancel']);
+        Route::get('/indents/meta', [SpaBusiness\HmsIndentController::class, 'meta'])
+            ->middleware('biz.perm:hms-indents|hms-ipd,read');
+        Route::get('/indents', [SpaBusiness\HmsIndentController::class, 'index'])
+            ->middleware('biz.perm:hms-indents|hms-ipd,read');
+        Route::post('/indents', [SpaBusiness\HmsIndentController::class, 'store'])
+            ->middleware('biz.perm:hms-indents|hms-ipd,create');
+        Route::post('/indents/{indent}/issue', [SpaBusiness\HmsIndentController::class, 'issue'])
+            ->middleware('biz.perm:hms-indents,update');
+        Route::post('/indents/{indent}/return', [SpaBusiness\HmsIndentController::class, 'returnItems'])
+            ->middleware('biz.perm:hms-indents,update');
+        Route::patch('/indents/{indent}/cancel', [SpaBusiness\HmsIndentController::class, 'cancel'])
+            ->middleware('biz.perm:hms-indents,update');
 
         // Lab/Diagnostics, Insurance/TPA & Consolidated Discharge Billing
-        Route::get('/lab-billing/meta', [SpaBusiness\HmsLabBillingController::class, 'meta']);
-        Route::get('/lab/tests', [SpaBusiness\HmsLabBillingController::class, 'tests']);
-        Route::post('/lab/tests', [SpaBusiness\HmsLabBillingController::class, 'storeTest']);
-        Route::delete('/lab/tests/{test}', [SpaBusiness\HmsLabBillingController::class, 'destroyTest']);
-        Route::get('/lab/orders', [SpaBusiness\HmsLabBillingController::class, 'orders']);
-        Route::post('/lab/orders', [SpaBusiness\HmsLabBillingController::class, 'storeOrder']);
-        Route::patch('/lab/orders/{order}/result', [SpaBusiness\HmsLabBillingController::class, 'updateOrderResult']);
+        Route::get('/lab-billing/meta', [SpaBusiness\HmsLabBillingController::class, 'meta'])
+            ->middleware('biz.perm:hms-lab|hms-billing|hms-insurance,read');
+        Route::get('/lab/tests', [SpaBusiness\HmsLabBillingController::class, 'tests'])
+            ->middleware('biz.perm:hms-lab,read');
+        Route::post('/lab/tests', [SpaBusiness\HmsLabBillingController::class, 'storeTest'])
+            ->middleware('biz.perm:hms-lab,create');
+        Route::delete('/lab/tests/{test}', [SpaBusiness\HmsLabBillingController::class, 'destroyTest'])
+            ->middleware('biz.perm:hms-lab,delete');
+        Route::get('/lab/orders', [SpaBusiness\HmsLabBillingController::class, 'orders'])
+            ->middleware('biz.perm:hms-lab|hms-opd|hms-ipd,read');
+        Route::post('/lab/orders', [SpaBusiness\HmsLabBillingController::class, 'storeOrder'])
+            ->middleware('biz.perm:hms-lab|hms-opd,create');
+        Route::patch('/lab/orders/{order}/result', [SpaBusiness\HmsLabBillingController::class, 'updateOrderResult'])
+            ->middleware('biz.perm:hms-lab,update');
 
-        Route::get('/insurance', [SpaBusiness\HmsLabBillingController::class, 'insurance']);
-        Route::post('/insurance', [SpaBusiness\HmsLabBillingController::class, 'storeInsurance']);
-        Route::delete('/insurance/{provider}', [SpaBusiness\HmsLabBillingController::class, 'destroyInsurance']);
+        Route::get('/insurance', [SpaBusiness\HmsLabBillingController::class, 'insurance'])
+            ->middleware('biz.perm:hms-insurance|hms-billing,read');
+        Route::post('/insurance', [SpaBusiness\HmsLabBillingController::class, 'storeInsurance'])
+            ->middleware('biz.perm:hms-insurance,create');
+        Route::delete('/insurance/{provider}', [SpaBusiness\HmsLabBillingController::class, 'destroyInsurance'])
+            ->middleware('biz.perm:hms-insurance,delete');
 
-        Route::get('/billing/preview/{admission}', [SpaBusiness\HmsLabBillingController::class, 'billingPreview']);
-        Route::get('/billing', [SpaBusiness\HmsLabBillingController::class, 'bills']);
-        Route::post('/billing', [SpaBusiness\HmsLabBillingController::class, 'storeBill']);
+        Route::get('/billing/preview/{admission}', [SpaBusiness\HmsLabBillingController::class, 'billingPreview'])
+            ->middleware('biz.perm:hms-billing,read');
+        Route::get('/billing', [SpaBusiness\HmsLabBillingController::class, 'bills'])
+            ->middleware('biz.perm:hms-billing,read');
+        Route::post('/billing', [SpaBusiness\HmsLabBillingController::class, 'storeBill'])
+            ->middleware('biz.perm:hms-billing,create');
     });
 });
 

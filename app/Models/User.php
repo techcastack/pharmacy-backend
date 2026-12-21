@@ -20,6 +20,8 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'business_id',
+        'hms_doctor_id',
+        'staff_preset',
         'name',
         'role',
         'email',
@@ -52,6 +54,7 @@ class User extends Authenticatable
         'password' => 'hashed',
         'visibility' => 'json',
         'email_verified_at' => 'datetime',
+        'hms_doctor_id' => 'integer',
     ];
 
     public function business(): BelongsTo

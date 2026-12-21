@@ -21,6 +21,7 @@ class HmsOpdController extends Controller
         $businessId = $request->user()->business_id;
 
         return response()->json([
+            'linked_doctor_id' => $request->user()->hms_doctor_id,
             'departments' => HmsDepartment::where('business_id', $businessId)->where('status', true)->orderBy('name')->get(['id', 'name', 'code']),
             'doctors' => HmsDoctor::with('department:id,name')->where('business_id', $businessId)->where('status', true)->orderBy('name')->get(['id', 'name', 'department_id', 'specialization', 'reg_no', 'consultation_fee']),
             'patients' => HmsPatient::where('business_id', $businessId)->latest()->limit(200)->get(['id', 'uhid', 'name', 'phone', 'gender', 'age']),
@@ -39,6 +40,10 @@ class HmsOpdController extends Controller
         $businessId = $request->user()->business_id;
         $date = $request->input('date', now()->toDateString());
         $doctorId = $request->input('doctor_id');
+        // Auto-default linked doctor logins to their own queue unless explicitly requesting scope=all
+        if (! $doctorId && $request->input('scope') !== 'all' && $request->user()->hms_doctor_id) {
+            $doctorId = $request->user()->hms_doctor_id;
+        }
         $status = $request->input('status');
         $search = trim((string) $request->input('search', ''));
 
@@ -61,7 +66,12 @@ class HmsOpdController extends Controller
                 'patient:id,uhid,name,phone,gender,age,blood_group,allergies',
                 'doctor:id,name,specialization,reg_no,department_id',
                 'department:id,name',
-                'prescription:id,appointment_id,rx_no,status',
+                'prescription' => fn ($q) => $q->select(
+                    'hms_prescriptions.id',
+                    'hms_prescriptions.appointment_id',
+                    'hms_prescriptions.rx_no',
+                    'hms_prescriptions.status'
+                ),
             ])
             ->when($status, fn ($q) => $q->where('status', $status))
             ->when($search !== '', function ($q) use ($search) {
@@ -181,6 +191,10 @@ class HmsOpdController extends Controller
         $businessId = $request->user()->business_id;
         $search = trim((string) $request->input('search', ''));
         $status = $request->input('status');
+        $doctorId = $request->input('doctor_id');
+        if (! $doctorId && $request->input('scope') !== 'all' && $request->user()->hms_doctor_id) {
+            $doctorId = $request->user()->hms_doctor_id;
+        }
         $perPage = min(max((int) $request->input('per_page', 15), 1), 100);
 
         $rows = HmsPrescription::with([
@@ -191,6 +205,7 @@ class HmsOpdController extends Controller
             'dispensedSale:id,invoiceNumber,totalAmount',
         ])
             ->where('business_id', $businessId)
+            ->when($doctorId, fn ($q) => $q->where('doctor_id', (int) $doctorId))
             ->when($status, fn ($q) => $q->where('status', $status))
             ->when($search !== '', function ($q) use ($search) {
                 $q->where(function ($sub) use ($search) {
