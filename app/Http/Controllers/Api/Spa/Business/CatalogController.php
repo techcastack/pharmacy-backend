@@ -63,7 +63,7 @@ class CatalogController extends Controller
             'manufacterer:id,name',
             'medicine_type:id,name',
             'box_size:id,name',
-            'stocks',
+            'stocks' => fn ($q) => $q->orderByRaw('expire_date IS NULL, expire_date ASC, id ASC'),
         ])
             ->withSum('stocks', 'productStock')
             ->where('business_id', $businessId)
@@ -71,6 +71,9 @@ class CatalogController extends Controller
                 $q->where(function ($sub) use ($search) {
                     $sub->where('productName', 'like', "%{$search}%")
                         ->orWhere('productCode', 'like', "%{$search}%")
+                        ->orWhere('composition_salt', 'like', "%{$search}%")
+                        ->orWhere('hsn_code', 'like', "%{$search}%")
+                        ->orWhere('rack_location', 'like', "%{$search}%")
                         ->orWhereHas('category', fn ($c) => $c->where('categoryName', 'like', "%{$search}%"));
                 });
             })
@@ -80,6 +83,32 @@ class CatalogController extends Controller
         return $this->paginated($products);
     }
 
+    public function substitutes(Request $request, Product $product): JsonResponse
+    {
+        $businessId = $request->user()->business_id;
+        abort_if($product->business_id !== $businessId, 403);
+
+        $salt = trim((string) ($product->composition_salt ?? ''));
+        if ($salt === '') {
+            return response()->json([
+                'composition_salt' => null,
+                'data' => [],
+            ]);
+        }
+
+        $alternatives = Product::with(['category:id,categoryName', 'unit:id,unitName', 'manufacterer:id,name', 'tax:id,name,rate'])
+            ->where('business_id', $businessId)
+            ->where('id', '!=', $product->id)
+            ->whereRaw('LOWER(TRIM(composition_salt)) = ?', [strtolower($salt)])
+            ->nonExpired()
+            ->get();
+
+        return response()->json([
+            'composition_salt' => $salt,
+            'data' => $alternatives,
+        ]);
+    }
+
     public function storeProduct(Request $request): JsonResponse
     {
         $businessId = $request->user()->business_id;
@@ -87,10 +116,20 @@ class CatalogController extends Controller
         if ($request->filled('tax_type')) {
             $request->merge(['tax_type' => strtolower((string) $request->input('tax_type'))]);
         }
+        if ($request->has('allow_loose_sale')) {
+            $request->merge(['allow_loose_sale' => $request->boolean('allow_loose_sale')]);
+        }
 
         $validated = $request->validate([
             'productName' => ['required', 'string', 'max:255'],
+            'composition_salt' => ['nullable', 'string', 'max:191'],
             'productCode' => ['nullable', 'string', 'max:100', Rule::unique('products')->where('business_id', $businessId)],
+            'hsn_code' => ['nullable', 'string', 'max:20'],
+            'drug_schedule' => ['nullable', 'in:General,H,H1,X'],
+            'rack_location' => ['nullable', 'string', 'max:50'],
+            'pack_size' => ['nullable', 'integer', 'min:1', 'max:10000'],
+            'loose_unit_name' => ['nullable', 'string', 'max:30'],
+            'allow_loose_sale' => ['nullable', 'boolean'],
             'category_id' => ['nullable', 'exists:categories,id'],
             'unit_id' => ['nullable', 'exists:units,id'],
             'type_id' => ['nullable', 'exists:medicine_types,id'],
@@ -121,7 +160,14 @@ class CatalogController extends Controller
             $product = Product::create([
                 'business_id' => $businessId,
                 'productName' => $validated['productName'],
+                'composition_salt' => !empty($validated['composition_salt']) ? trim($validated['composition_salt']) : null,
                 'productCode' => $validated['productCode'] ?: str_pad((string) ((Product::max('id') ?? 0) + 1), 4, '0', STR_PAD_LEFT),
+                'hsn_code' => !empty($validated['hsn_code']) ? trim($validated['hsn_code']) : null,
+                'drug_schedule' => $validated['drug_schedule'] ?? 'General',
+                'rack_location' => !empty($validated['rack_location']) ? trim($validated['rack_location']) : null,
+                'pack_size' => max(1, (int) ($validated['pack_size'] ?? 1)),
+                'loose_unit_name' => !empty($validated['loose_unit_name']) ? trim($validated['loose_unit_name']) : null,
+                'allow_loose_sale' => (bool) ($validated['allow_loose_sale'] ?? false),
                 'category_id' => $validated['category_id'] ?? null,
                 'unit_id' => $validated['unit_id'] ?? null,
                 'type_id' => $validated['type_id'] ?? null,
@@ -172,10 +218,20 @@ class CatalogController extends Controller
         if ($request->filled('tax_type')) {
             $request->merge(['tax_type' => strtolower((string) $request->input('tax_type'))]);
         }
+        if ($request->has('allow_loose_sale')) {
+            $request->merge(['allow_loose_sale' => $request->boolean('allow_loose_sale')]);
+        }
 
         $validated = $request->validate([
             'productName' => ['required', 'string', 'max:255'],
+            'composition_salt' => ['nullable', 'string', 'max:191'],
             'productCode' => ['nullable', 'string', 'max:100', Rule::unique('products')->where('business_id', $businessId)->ignore($product->id)],
+            'hsn_code' => ['nullable', 'string', 'max:20'],
+            'drug_schedule' => ['nullable', 'in:General,H,H1,X'],
+            'rack_location' => ['nullable', 'string', 'max:50'],
+            'pack_size' => ['nullable', 'integer', 'min:1', 'max:10000'],
+            'loose_unit_name' => ['nullable', 'string', 'max:30'],
+            'allow_loose_sale' => ['nullable', 'boolean'],
             'category_id' => ['nullable', 'exists:categories,id'],
             'unit_id' => ['nullable', 'exists:units,id'],
             'type_id' => ['nullable', 'exists:medicine_types,id'],
@@ -195,6 +251,28 @@ class CatalogController extends Controller
             $validated['images'] = [$this->upload($request, 'image')];
         }
         unset($validated['image']);
+
+        if (array_key_exists('composition_salt', $validated)) {
+            $validated['composition_salt'] = !empty($validated['composition_salt']) ? trim($validated['composition_salt']) : null;
+        }
+        if (array_key_exists('hsn_code', $validated)) {
+            $validated['hsn_code'] = !empty($validated['hsn_code']) ? trim($validated['hsn_code']) : null;
+        }
+        if (array_key_exists('rack_location', $validated)) {
+            $validated['rack_location'] = !empty($validated['rack_location']) ? trim($validated['rack_location']) : null;
+        }
+        if (array_key_exists('loose_unit_name', $validated)) {
+            $validated['loose_unit_name'] = !empty($validated['loose_unit_name']) ? trim($validated['loose_unit_name']) : null;
+        }
+        if (array_key_exists('drug_schedule', $validated)) {
+            $validated['drug_schedule'] = $validated['drug_schedule'] ?: 'General';
+        }
+        if (array_key_exists('pack_size', $validated)) {
+            $validated['pack_size'] = max(1, (int) ($validated['pack_size'] ?? 1));
+        }
+        if (array_key_exists('allow_loose_sale', $validated)) {
+            $validated['allow_loose_sale'] = (bool) ($validated['allow_loose_sale'] ?? false);
+        }
 
         $product->update($validated);
 
@@ -260,7 +338,7 @@ class CatalogController extends Controller
         $expiredOnly = $request->boolean('expired');
         $perPage = min(max((int) $request->input('per_page', 10), 1), 100);
 
-        $stocks = Stock::with(['product:id,productName,productCode,alert_qty,category_id,unit_id,tax_id,images', 'product.category:id,categoryName', 'product.unit:id,unitName', 'product.tax:id,name,rate'])
+        $stocks = Stock::with(['product:id,productName,productCode,composition_salt,hsn_code,drug_schedule,rack_location,pack_size,loose_unit_name,allow_loose_sale,alert_qty,category_id,unit_id,tax_id,images', 'product.category:id,categoryName', 'product.unit:id,unitName', 'product.tax:id,name,rate'])
             ->where('business_id', $businessId)
             ->when($expiredOnly, function ($q) {
                 $q->whereNotNull('expire_date')

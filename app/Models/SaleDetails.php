@@ -33,8 +33,15 @@ class SaleDetails extends Model
         'lossProfit',
         'batch_no',
         'quantities',
+        'sale_unit_type',
+        'pack_size',
         'purchase_price',
         'expire_date',
+    ];
+
+    protected $casts = [
+        'quantities' => 'float',
+        'pack_size' => 'integer',
     ];
 
     /**

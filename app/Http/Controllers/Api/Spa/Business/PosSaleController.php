@@ -150,6 +150,8 @@ class PosSaleController extends Controller
             'items.*.price' => ['required', 'numeric', 'min:0'],
             'items.*.gst_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'items.*.discount' => ['nullable', 'numeric', 'min:0'],
+            'items.*.sale_unit_type' => ['nullable', 'in:strip,loose'],
+            'items.*.pack_size' => ['nullable', 'integer', 'min:1'],
         ]);
 
         return DB::transaction(function () use ($businessId, $validated, $request) {
@@ -299,12 +301,30 @@ class PosSaleController extends Controller
             foreach ($preparedItems as $pItem) {
                 $item = $pItem['raw'];
                 $stock = Stock::where('business_id', $businessId)->lockForUpdate()->findOrFail($item['stock_id']);
-                if ($stock->productStock < $pItem['qty']) {
-                    abort(422, "Insufficient stock for batch {$stock->batch_no}. Available: {$stock->productStock}");
+                $product = Product::where('business_id', $businessId)->find($item['product_id']);
+                $saleUnitType = ($item['sale_unit_type'] ?? 'strip') === 'loose' ? 'loose' : 'strip';
+                $packSize = max(1, (int) ($item['pack_size'] ?? $product?->pack_size ?? 1));
+                $deductQty = ($saleUnitType === 'loose' && $packSize > 1)
+                    ? round($pItem['qty'] / $packSize, 4)
+                    : $pItem['qty'];
+
+                // Handle fractional rounding tolerance on the final loose tablet of a strip
+                if ($stock->productStock < $deductQty && ($deductQty - (float) $stock->productStock) <= 0.002 && $stock->productStock > 0) {
+                    $deductQty = (float) $stock->productStock;
                 }
 
-                $stock->decrement('productStock', $pItem['qty']);
-                $purchasePrice = (float) ($stock->purchase_with_tax ?? 0);
+                if ($stock->productStock < $deductQty) {
+                    $availLabel = ($saleUnitType === 'loose' && $packSize > 1)
+                        ? floor((float) $stock->productStock * $packSize) . ' loose unit(s)'
+                        : $stock->productStock;
+                    abort(422, "Insufficient stock for batch {$stock->batch_no}. Available: {$availLabel}");
+                }
+
+                $stock->decrement('productStock', $deductQty);
+                $basePurchase = (float) ($stock->purchase_with_tax ?? 0);
+                $purchasePrice = ($saleUnitType === 'loose' && $packSize > 1)
+                    ? round($basePurchase / $packSize, 2)
+                    : $basePurchase;
                 $lineProfit = (($pItem['mrp_price'] - $purchasePrice) * $pItem['qty']) - $pItem['discount_amount'] - $avgFinalDiscount;
                 $totalLossProfit += $lineProfit;
 
@@ -326,6 +346,8 @@ class PosSaleController extends Controller
                     'igst_amount' => $pItem['igst_amount'],
                     'lossProfit' => $lineProfit,
                     'quantities' => $pItem['qty'],
+                    'sale_unit_type' => $saleUnitType,
+                    'pack_size' => $packSize,
                     'purchase_price' => $purchasePrice,
                     'expire_date' => $stock->expire_date,
                 ];
@@ -410,7 +432,11 @@ class PosSaleController extends Controller
                     ->where('id', $detail->stock_id)
                     ->first();
                 if ($stock) {
-                    $stock->increment('productStock', $row['return_qty']);
+                    $detailPackSize = max(1, (int) ($detail->pack_size ?? 1));
+                    $restoreQty = (($detail->sale_unit_type ?? 'strip') === 'loose' && $detailPackSize > 1)
+                        ? round((float) $row['return_qty'] / $detailPackSize, 4)
+                        : (float) $row['return_qty'];
+                    $stock->increment('productStock', $restoreQty);
                 }
 
                 $detail->quantities -= $row['return_qty'];

@@ -150,6 +150,7 @@ Route::prefix('spa/business')->middleware(['auth:sanctum', 'business.api'])->gro
     Route::post('/products', [SpaBusiness\CatalogController::class, 'storeProduct']);
     Route::put('/products/{product}', [SpaBusiness\CatalogController::class, 'updateProduct']);
     Route::post('/products/{product}/stock', [SpaBusiness\CatalogController::class, 'addStock']);
+    Route::get('/products/{product}/substitutes', [SpaBusiness\CatalogController::class, 'substitutes']);
     Route::delete('/products/{product}', [SpaBusiness\CatalogController::class, 'destroyProduct']);
     Route::get('/stocks', [SpaBusiness\CatalogController::class, 'stocks']);
 

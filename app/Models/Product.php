@@ -18,6 +18,7 @@ class Product extends Model
      */
     protected $fillable = [
         'productName',
+        'composition_salt',
         'business_id',
         'category_id',
         'unit_id',
@@ -31,6 +32,12 @@ class Product extends Model
         'alert_qty',
         'wholesale_price',
         'productCode',
+        'hsn_code',
+        'drug_schedule',
+        'rack_location',
+        'pack_size',
+        'loose_unit_name',
+        'allow_loose_sale',
         'images',
         'meta',
         'tax_id',
@@ -93,12 +100,15 @@ class Product extends Model
             $q->where(function ($sub) {
                 $sub->whereDate('expire_date', '>=', date('Y-m-d'))
                     ->orWhereNull('expire_date');
-            })->where('productStock', '>', 0);
+            })->where('productStock', '>', 0)
+              ->orderByRaw('expire_date IS NULL, expire_date ASC, id ASC');
         }]);
     }
 
     protected $casts = [
         'meta' => 'json',
         'images' => 'json',
+        'pack_size' => 'integer',
+        'allow_loose_sale' => 'boolean',
     ];
 }

@@ -29,6 +29,10 @@ class Stock extends Model
         'dealer_price',
     ];
 
+    protected $casts = [
+        'productStock' => 'float',
+    ];
+
     public function product()
     {
         return $this->belongsTo(Product::class);
