@@ -19,6 +19,17 @@ class PurchaseReturn extends Model
         'purchase_id',
         'invoice_no',
         'return_date',
+        'credit_note_no',
+        'credit_note_date',
+        'credit_note_amount',
+        'settlement_status',
+        'settlement_note',
+        'settled_at',
+    ];
+
+    protected $casts = [
+        'credit_note_amount' => 'float',
+        'settled_at' => 'datetime',
     ];
 
     public static function boot()

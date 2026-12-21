@@ -16,6 +16,7 @@ class PurchaseDetails extends Model
      * @var array
      */
     protected $fillable = [
+        'stock_id',
         'purchase_id',
         'product_id',
         'purchase_without_tax',
@@ -23,9 +24,21 @@ class PurchaseDetails extends Model
         'profit_percent',
         'sales_price',
         'wholesale_price',
+        'dealer_price',
         'quantities',
+        'free_qty',
+        'scheme_discount_pct',
+        'effective_landed_cost',
         'batch_no',
+        'mfg_date',
         'expire_date',
+    ];
+
+    protected $casts = [
+        'quantities' => 'float',
+        'free_qty' => 'float',
+        'scheme_discount_pct' => 'float',
+        'effective_landed_cost' => 'float',
     ];
 
     /**

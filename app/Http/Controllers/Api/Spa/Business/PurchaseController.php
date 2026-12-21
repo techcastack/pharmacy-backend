@@ -104,6 +104,8 @@ class PurchaseController extends Controller
             'items.*.product_id' => ['required', 'exists:products,id'],
             'items.*.batch_no' => ['required', 'string', 'max:100'],
             'items.*.qty' => ['required', 'numeric', 'min:0.01'],
+            'items.*.free_qty' => ['nullable', 'numeric', 'min:0'],
+            'items.*.scheme_discount_pct' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'items.*.purchase_without_tax' => ['nullable', 'numeric', 'min:0'],
             'items.*.purchase_with_tax' => ['required', 'numeric', 'min:0'],
             'items.*.profit_percent' => ['nullable', 'numeric'],
@@ -115,7 +117,14 @@ class PurchaseController extends Controller
         ]);
 
         return DB::transaction(function () use ($businessId, $validated, $request) {
-            $subtotal = collect($validated['items'])->sum(fn ($i) => (float) $i['purchase_with_tax'] * (float) $i['qty']);
+            // Payable bill only charges billed qty minus optional scheme discount; free_qty increases stock only.
+            $subtotal = collect($validated['items'])->sum(function ($i) {
+                $qty = (float) $i['qty'];
+                $unitPrice = (float) $i['purchase_with_tax'];
+                $schemeDisc = min(100.0, max(0.0, (float) ($i['scheme_discount_pct'] ?? 0)));
+                $lineGross = $unitPrice * $qty;
+                return round($lineGross * (1.0 - $schemeDisc / 100.0), 2);
+            });
             $tax = !empty($validated['tax_id']) ? Tax::find($validated['tax_id']) : null;
             $effectiveTaxRate = isset($validated['tax_rate']) ? (float) $validated['tax_rate'] : (float) ($tax?->rate ?? 0);
             $taxAmount = ($subtotal * $effectiveTaxRate) / 100;
@@ -163,6 +172,18 @@ class PurchaseController extends Controller
 
             $details = [];
             foreach ($validated['items'] as $item) {
+                $qty = (float) $item['qty'];
+                $freeQty = max(0.0, (float) ($item['free_qty'] ?? 0));
+                $schemeDisc = min(100.0, max(0.0, (float) ($item['scheme_discount_pct'] ?? 0)));
+                $totalStockQty = $qty + $freeQty;
+                $unitWithTax = (float) $item['purchase_with_tax'];
+                $unitWithoutTax = (float) ($item['purchase_without_tax'] ?? $unitWithTax);
+                $linePayable = round(($qty * $unitWithTax) * (1.0 - $schemeDisc / 100.0), 2);
+                $effectiveLandedCost = $totalStockQty > 0 ? round($linePayable / $totalStockQty, 4) : $unitWithTax;
+                $effectiveExclCost = $totalStockQty > 0
+                    ? round((($qty * $unitWithoutTax) * (1.0 - $schemeDisc / 100.0)) / $totalStockQty, 4)
+                    : $unitWithoutTax;
+
                 $existing = Stock::where([
                     'batch_no' => $item['batch_no'],
                     'business_id' => $businessId,
@@ -172,9 +193,9 @@ class PurchaseController extends Controller
                 $stock = Stock::updateOrCreate(
                     ['batch_no' => $item['batch_no'], 'business_id' => $businessId, 'product_id' => $item['product_id']],
                     [
-                        'productStock' => ($existing->productStock ?? 0) + (float) $item['qty'],
-                        'purchase_without_tax' => $item['purchase_without_tax'] ?? $item['purchase_with_tax'],
-                        'purchase_with_tax' => $item['purchase_with_tax'],
+                        'productStock' => ($existing->productStock ?? 0) + $totalStockQty,
+                        'purchase_without_tax' => $effectiveExclCost,
+                        'purchase_with_tax' => $effectiveLandedCost,
                         'profit_percent' => $item['profit_percent'] ?? 0,
                         'sales_price' => $item['sales_price'],
                         'wholesale_price' => $item['wholesale_price'] ?? $item['sales_price'],
@@ -189,9 +210,12 @@ class PurchaseController extends Controller
                     'purchase_id' => $purchase->id,
                     'product_id' => $item['product_id'],
                     'batch_no' => $item['batch_no'],
-                    'quantities' => $item['qty'],
-                    'purchase_without_tax' => $item['purchase_without_tax'] ?? $item['purchase_with_tax'],
-                    'purchase_with_tax' => $item['purchase_with_tax'],
+                    'quantities' => $qty,
+                    'free_qty' => $freeQty,
+                    'scheme_discount_pct' => $schemeDisc,
+                    'effective_landed_cost' => $effectiveLandedCost,
+                    'purchase_without_tax' => $unitWithoutTax,
+                    'purchase_with_tax' => $unitWithTax,
                     'profit_percent' => $item['profit_percent'] ?? 0,
                     'sales_price' => $item['sales_price'],
                     'wholesale_price' => $item['wholesale_price'] ?? $item['sales_price'],
@@ -226,16 +250,193 @@ class PurchaseController extends Controller
         return response()->json(['message' => __('Purchase deleted successfully.')]);
     }
 
+    public function nearExpiry(Request $request): JsonResponse
+    {
+        $businessId = $request->user()->business_id;
+        $bucket = strtolower(trim((string) $request->input('bucket', 'all')));
+        $search = trim((string) $request->input('search', ''));
+        $perPage = min(max((int) $request->input('per_page', 15), 1), 100);
+        $today = now()->startOfDay();
+        $d30 = $today->copy()->addDays(30)->toDateString();
+        $d60 = $today->copy()->addDays(60)->toDateString();
+        $d90 = $today->copy()->addDays(90)->toDateString();
+        $todayStr = $today->toDateString();
+
+        // Single pass summary over all expiring/expired batches within 90 days
+        $all = Stock::with(['product:id,productName,productCode,rack_location,drug_schedule,unit_id', 'product.unit:id,unitName'])
+            ->where('business_id', $businessId)
+            ->where('productStock', '>', 0)
+            ->whereNotNull('expire_date')
+            ->whereDate('expire_date', '<=', $d90)
+            ->orderBy('expire_date', 'asc')
+            ->get();
+
+        $summary = [
+            'expired_count' => 0,
+            'expired_value' => 0.0,
+            'days_30_count' => 0,
+            'days_30_value' => 0.0,
+            'days_60_count' => 0,
+            'days_60_value' => 0.0,
+            'days_90_count' => 0,
+            'days_90_value' => 0.0,
+        ];
+
+        foreach ($all as $st) {
+            $exp = substr((string) $st->expire_date, 0, 10);
+            $val = round((float) $st->productStock * (float) ($st->purchase_with_tax ?? 0), 2);
+            if ($exp < $todayStr) {
+                $summary['expired_count']++;
+                $summary['expired_value'] = round($summary['expired_value'] + $val, 2);
+            } elseif ($exp <= $d30) {
+                $summary['days_30_count']++;
+                $summary['days_30_value'] = round($summary['days_30_value'] + $val, 2);
+            } elseif ($exp <= $d60) {
+                $summary['days_60_count']++;
+                $summary['days_60_value'] = round($summary['days_60_value'] + $val, 2);
+            } else {
+                $summary['days_90_count']++;
+                $summary['days_90_value'] = round($summary['days_90_value'] + $val, 2);
+            }
+        }
+
+        $query = Stock::with(['product:id,productName,productCode,rack_location,drug_schedule,unit_id', 'product.unit:id,unitName'])
+            ->where('business_id', $businessId)
+            ->where('productStock', '>', 0)
+            ->whereNotNull('expire_date')
+            ->when($bucket === 'expired', fn ($q) => $q->whereDate('expire_date', '<', $todayStr))
+            ->when($bucket === '30', fn ($q) => $q->whereDate('expire_date', '>=', $todayStr)->whereDate('expire_date', '<=', $d30))
+            ->when($bucket === '60', fn ($q) => $q->whereDate('expire_date', '>', $d30)->whereDate('expire_date', '<=', $d60))
+            ->when($bucket === '90', fn ($q) => $q->whereDate('expire_date', '>', $d60)->whereDate('expire_date', '<=', $d90))
+            ->when($bucket === 'all', fn ($q) => $q->whereDate('expire_date', '<=', $d90))
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('batch_no', 'like', "%{$search}%")
+                        ->orWhereHas('product', fn ($p) => $p->where('productName', 'like', "%{$search}%")->orWhere('productCode', 'like', "%{$search}%"));
+                });
+            })
+            ->orderBy('expire_date', 'asc')
+            ->paginate($perPage);
+
+        // Attach last purchase vendor for each batch in one grouped query
+        $stockIds = collect($query->items())->pluck('id')->all();
+        $productIds = collect($query->items())->pluck('product_id')->unique()->all();
+        $lastVendorByStock = [];
+        $lastVendorByProduct = [];
+        if ($productIds) {
+            $recentDetails = DB::table('purchase_details as pd')
+                ->join('purchases as p', 'p.id', '=', 'pd.purchase_id')
+                ->leftJoin('parties as pt', 'pt.id', '=', 'p.party_id')
+                ->where('p.business_id', $businessId)
+                ->whereIn('pd.product_id', $productIds)
+                ->orderByDesc('p.id')
+                ->get(['pd.stock_id', 'pd.product_id', 'p.id as purchase_id', 'p.invoiceNumber', 'pt.id as party_id', 'pt.name as party_name', 'pt.phone as party_phone']);
+
+            foreach ($recentDetails as $rd) {
+                if ($rd->stock_id && !isset($lastVendorByStock[$rd->stock_id]) && in_array($rd->stock_id, $stockIds, true)) {
+                    $lastVendorByStock[$rd->stock_id] = [
+                        'purchase_id' => $rd->purchase_id,
+                        'invoiceNumber' => $rd->invoiceNumber,
+                        'party_id' => $rd->party_id,
+                        'name' => $rd->party_name,
+                        'phone' => $rd->party_phone,
+                    ];
+                }
+                if (!isset($lastVendorByProduct[$rd->product_id])) {
+                    $lastVendorByProduct[$rd->product_id] = [
+                        'purchase_id' => $rd->purchase_id,
+                        'invoiceNumber' => $rd->invoiceNumber,
+                        'party_id' => $rd->party_id,
+                        'name' => $rd->party_name,
+                        'phone' => $rd->party_phone,
+                    ];
+                }
+            }
+        }
+
+        $items = collect($query->items())->map(function ($st) use ($today, $lastVendorByStock, $lastVendorByProduct) {
+            $expDate = \Carbon\Carbon::parse($st->expire_date)->startOfDay();
+            $daysLeft = (int) $today->diffInDays($expDate, false);
+            $cost = (float) ($st->purchase_with_tax ?? 0);
+            return [
+                'id' => $st->id,
+                'product_id' => $st->product_id,
+                'batch_no' => $st->batch_no,
+                'expire_date' => $st->expire_date,
+                'days_to_expiry' => $daysLeft,
+                'productStock' => (float) $st->productStock,
+                'purchase_with_tax' => $cost,
+                'sales_price' => (float) ($st->sales_price ?? 0),
+                'stock_value' => round((float) $st->productStock * $cost, 2),
+                'product' => $st->product,
+                'last_vendor' => $lastVendorByStock[$st->id] ?? $lastVendorByProduct[$st->product_id] ?? null,
+            ];
+        })->values()->all();
+
+        return response()->json([
+            'summary' => $summary,
+            'data' => $items,
+            'meta' => [
+                'current_page' => $query->currentPage(),
+                'last_page' => $query->lastPage(),
+                'per_page' => $query->perPage(),
+                'total' => $query->total(),
+            ],
+        ]);
+    }
+
     public function returns(Request $request): JsonResponse
     {
         $businessId = $request->user()->business_id;
-        $returns = PurchaseReturn::with(['purchase:id,invoiceNumber,party_id,totalAmount', 'purchase.party:id,name'])
+        $search = trim((string) $request->input('search', ''));
+        $statusFilter = strtolower(trim((string) $request->input('settlement_status', '')));
+        $perPage = min(max((int) $request->input('per_page', 10), 1), 100);
+
+        $allForSummary = PurchaseReturn::withSum('details as total_return_amount', 'return_amount')
+            ->where('business_id', $businessId)
+            ->get(['id', 'credit_note_amount', 'settlement_status']);
+
+        $summary = [
+            'total_return_amount' => 0.0,
+            'pending_count' => 0,
+            'pending_amount' => 0.0,
+            'settled_count' => 0,
+            'settled_amount' => 0.0,
+            'adjusted_count' => 0,
+            'adjusted_amount' => 0.0,
+        ];
+        foreach ($allForSummary as $r) {
+            $amt = (float) ($r->credit_note_amount > 0 ? $r->credit_note_amount : ($r->total_return_amount ?? 0));
+            $summary['total_return_amount'] = round($summary['total_return_amount'] + $amt, 2);
+            $st = $r->settlement_status ?: 'pending';
+            if ($st === 'settled') {
+                $summary['settled_count']++;
+                $summary['settled_amount'] = round($summary['settled_amount'] + $amt, 2);
+            } elseif ($st === 'adjusted') {
+                $summary['adjusted_count']++;
+                $summary['adjusted_amount'] = round($summary['adjusted_amount'] + $amt, 2);
+            } else {
+                $summary['pending_count']++;
+                $summary['pending_amount'] = round($summary['pending_amount'] + $amt, 2);
+            }
+        }
+
+        $returns = PurchaseReturn::with(['purchase:id,invoiceNumber,party_id,totalAmount,paidAmount,dueAmount', 'purchase.party:id,name'])
             ->withSum('details as total_return_amount', 'return_amount')
             ->where('business_id', $businessId)
+            ->when(in_array($statusFilter, ['pending', 'settled', 'adjusted'], true), fn ($q) => $q->where('settlement_status', $statusFilter))
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('invoice_no', 'like', "%{$search}%")
+                        ->orWhere('credit_note_no', 'like', "%{$search}%")
+                        ->orWhereHas('purchase.party', fn ($p) => $p->where('name', 'like', "%{$search}%"));
+                });
+            })
             ->latest()
-            ->paginate(10);
+            ->paginate($perPage);
 
         return response()->json([
+            'summary' => $summary,
             'data' => $returns->items(),
             'meta' => [
                 'current_page' => $returns->currentPage(),
@@ -251,6 +452,9 @@ class PurchaseController extends Controller
         $businessId = $request->user()->business_id;
         $validated = $request->validate([
             'purchase_id' => ['required', 'exists:purchases,id'],
+            'credit_note_no' => ['nullable', 'string', 'max:60'],
+            'credit_note_date' => ['nullable', 'date'],
+            'settlement_note' => ['nullable', 'string', 'max:255'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.purchase_detail_id' => ['required', 'exists:purchase_details,id'],
             'items.*.return_qty' => ['required', 'numeric', 'min:0.01'],
@@ -262,6 +466,10 @@ class PurchaseController extends Controller
                 'business_id' => $businessId,
                 'purchase_id' => $purchase->id,
                 'return_date' => now(),
+                'credit_note_no' => !empty($validated['credit_note_no']) ? trim($validated['credit_note_no']) : null,
+                'credit_note_date' => $validated['credit_note_date'] ?? null,
+                'settlement_status' => 'pending',
+                'settlement_note' => !empty($validated['settlement_note']) ? trim($validated['settlement_note']) : null,
             ]);
 
             $totalReturnAmount = 0;
@@ -293,6 +501,8 @@ class PurchaseController extends Controller
 
             PurchaseReturnDetail::insert($details);
 
+            $pr->update(['credit_note_amount' => round($totalReturnAmount, 2)]);
+
             if ($purchase->party_id) {
                 $party = Party::find($purchase->party_id);
                 if ($party) {
@@ -306,10 +516,38 @@ class PurchaseController extends Controller
             ]);
 
             return response()->json([
-                'message' => __('Purchase return processed successfully.'),
-                'data' => $pr,
+                'message' => __('Purchase return processed and credit note tracker initialized.'),
+                'data' => $pr->fresh(),
             ], 201);
         });
+    }
+
+    public function updateReturnSettlement(Request $request, PurchaseReturn $purchaseReturn): JsonResponse
+    {
+        abort_if($purchaseReturn->business_id !== $request->user()->business_id, 403);
+
+        $validated = $request->validate([
+            'credit_note_no' => ['nullable', 'string', 'max:60'],
+            'credit_note_date' => ['nullable', 'date'],
+            'credit_note_amount' => ['nullable', 'numeric', 'min:0'],
+            'settlement_status' => ['required', 'in:pending,settled,adjusted'],
+            'settlement_note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $status = $validated['settlement_status'];
+        $purchaseReturn->update([
+            'credit_note_no' => !empty($validated['credit_note_no']) ? trim($validated['credit_note_no']) : null,
+            'credit_note_date' => $validated['credit_note_date'] ?? null,
+            'credit_note_amount' => $validated['credit_note_amount'] ?? $purchaseReturn->credit_note_amount,
+            'settlement_status' => $status,
+            'settlement_note' => !empty($validated['settlement_note']) ? trim($validated['settlement_note']) : null,
+            'settled_at' => in_array($status, ['settled', 'adjusted'], true) ? ($purchaseReturn->settled_at ?? now()) : null,
+        ]);
+
+        return response()->json([
+            'message' => __('Credit note settlement updated.'),
+            'data' => $purchaseReturn->fresh()->load(['purchase:id,invoiceNumber,party_id,totalAmount,paidAmount,dueAmount', 'purchase.party:id,name']),
+        ]);
     }
 
     public function requests(Request $request): JsonResponse
