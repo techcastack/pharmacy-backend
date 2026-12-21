@@ -253,6 +253,29 @@ Route::prefix('spa/business')->middleware(['auth:sanctum', 'business.api'])->gro
                 'business_id' => $request->user()->business_id,
             ]);
         });
+
+        Route::get('/overview', [SpaBusiness\HmsCoreController::class, 'overview']);
+
+        // Departments
+        Route::get('/departments', [SpaBusiness\HmsCoreController::class, 'departments']);
+        Route::post('/departments', [SpaBusiness\HmsCoreController::class, 'storeDepartment']);
+        Route::put('/departments/{department}', [SpaBusiness\HmsCoreController::class, 'updateDepartment']);
+        Route::patch('/departments/{department}/status', [SpaBusiness\HmsCoreController::class, 'toggleDepartment']);
+        Route::delete('/departments/{department}', [SpaBusiness\HmsCoreController::class, 'destroyDepartment']);
+
+        // Doctors
+        Route::get('/doctors', [SpaBusiness\HmsCoreController::class, 'doctors']);
+        Route::post('/doctors', [SpaBusiness\HmsCoreController::class, 'storeDoctor']);
+        Route::put('/doctors/{doctor}', [SpaBusiness\HmsCoreController::class, 'updateDoctor']);
+        Route::patch('/doctors/{doctor}/status', [SpaBusiness\HmsCoreController::class, 'toggleDoctor']);
+        Route::delete('/doctors/{doctor}', [SpaBusiness\HmsCoreController::class, 'destroyDoctor']);
+
+        // Patients (UHID)
+        Route::get('/patients', [SpaBusiness\HmsCoreController::class, 'patients']);
+        Route::post('/patients', [SpaBusiness\HmsCoreController::class, 'storePatient']);
+        Route::get('/patients/{patient}', [SpaBusiness\HmsCoreController::class, 'showPatient']);
+        Route::put('/patients/{patient}', [SpaBusiness\HmsCoreController::class, 'updatePatient']);
+        Route::delete('/patients/{patient}', [SpaBusiness\HmsCoreController::class, 'destroyPatient']);
     });
 });
 
