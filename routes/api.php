@@ -287,6 +287,20 @@ Route::prefix('spa/business')->middleware(['auth:sanctum', 'business.api'])->gro
         Route::get('/prescriptions', [SpaBusiness\HmsOpdController::class, 'prescriptions']);
         Route::post('/prescriptions', [SpaBusiness\HmsOpdController::class, 'storePrescription']);
         Route::get('/prescriptions/{prescription}/pos-payload', [SpaBusiness\HmsOpdController::class, 'posPayload']);
+
+        // IPD Wards, Beds Board, Admissions & Nursing Notes
+        Route::get('/ipd/board', [SpaBusiness\HmsIpdController::class, 'board']);
+        Route::post('/wards', [SpaBusiness\HmsIpdController::class, 'storeWard']);
+        Route::delete('/wards/{ward}', [SpaBusiness\HmsIpdController::class, 'destroyWard']);
+        Route::post('/beds', [SpaBusiness\HmsIpdController::class, 'storeBed']);
+        Route::patch('/beds/{bed}/status', [SpaBusiness\HmsIpdController::class, 'toggleBedStatus']);
+
+        Route::get('/admissions', [SpaBusiness\HmsIpdController::class, 'admissions']);
+        Route::post('/admissions', [SpaBusiness\HmsIpdController::class, 'admit']);
+        Route::post('/admissions/{admission}/transfer', [SpaBusiness\HmsIpdController::class, 'transfer']);
+        Route::post('/admissions/{admission}/discharge', [SpaBusiness\HmsIpdController::class, 'discharge']);
+        Route::get('/admissions/{admission}/notes', [SpaBusiness\HmsIpdController::class, 'notes']);
+        Route::post('/admissions/{admission}/notes', [SpaBusiness\HmsIpdController::class, 'storeNote']);
     });
 });
 

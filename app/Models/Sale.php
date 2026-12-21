@@ -21,6 +21,7 @@ class Sale extends Model
         'patient_id',
         'doctor_id',
         'prescription_id',
+        'ipd_admission_id',
         'user_id',
         'tax_id',
         'discountAmount',
