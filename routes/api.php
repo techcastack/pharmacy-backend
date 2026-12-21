@@ -234,6 +234,17 @@ Route::prefix('spa/business')->middleware(['auth:sanctum', 'business.api'])->gro
     Route::post('/subscriptions/subscribe', [SpaBusiness\StoreSettingsController::class, 'subscribePlan']);
     Route::get('/notifications', [SpaBusiness\StoreSettingsController::class, 'notifications']);
     Route::post('/notifications/read-all', [SpaBusiness\StoreSettingsController::class, 'readAllNotifications']);
+
+    // Hospital Management System (HMS) — strictly gated by app_mode = 'hospital'
+    Route::middleware('hospital.mode')->prefix('hms')->group(function () {
+        Route::get('/ping', function (\Illuminate\Http\Request $request) {
+            return response()->json([
+                'status' => 'ok',
+                'mode' => 'hospital',
+                'business_id' => $request->user()->business_id,
+            ]);
+        });
+    });
 });
 
 Route::prefix('v1')->group(function () {

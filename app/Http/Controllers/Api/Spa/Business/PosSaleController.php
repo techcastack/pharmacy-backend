@@ -58,7 +58,7 @@ class PosSaleController extends Controller
         }
 
         $business = Business::where('id', $businessId)
-            ->first(['id', 'companyName', 'address', 'phoneNumber', 'tax_name', 'tax_no', 'pictureUrl']);
+            ->first(['id', 'companyName', 'address', 'phoneNumber', 'tax_name', 'tax_no', 'dl_number', 'app_mode', 'pictureUrl']);
 
         return response()->json([
             'business' => $business,
@@ -81,7 +81,7 @@ class PosSaleController extends Controller
 
         $sales = Sale::with([
             'user:id,name',
-            'business:id,companyName,address,phoneNumber,tax_name,tax_no,pictureUrl',
+            'business:id,companyName,address,phoneNumber,tax_name,tax_no,dl_number,app_mode,pictureUrl',
             'party:id,name,phone,address,type',
             'payment_type:id,name',
             'tax:id,name,rate',
@@ -116,7 +116,7 @@ class PosSaleController extends Controller
         abort_if($sale->business_id !== $request->user()->business_id, 403);
         return response()->json([
             'data' => $sale->load([
-                'business:id,companyName,address,phoneNumber,tax_name,tax_no,pictureUrl',
+                'business:id,companyName,address,phoneNumber,tax_name,tax_no,dl_number,app_mode,pictureUrl',
                 'party:id,name,phone,address,type',
                 'user:id,name',
                 'payment_type:id,name',
@@ -337,7 +337,7 @@ class PosSaleController extends Controller
             return response()->json([
                 'message' => __('Sale completed successfully.'),
                 'data' => $sale->fresh()->load([
-                    'business:id,companyName,address,phoneNumber,tax_name,tax_no,pictureUrl',
+                    'business:id,companyName,address,phoneNumber,tax_name,tax_no,dl_number,app_mode,pictureUrl',
                     'party:id,name,phone,address,type',
                     'payment_type:id,name',
                     'tax:id,name,rate',

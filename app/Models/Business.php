@@ -18,6 +18,8 @@ class Business extends Model
     protected $fillable = [
         'plan_subscribe_id',
         'business_category_id',
+        'app_mode',
+        'enabled_modules',
         'companyName',
         'address',
         'phoneNumber',
@@ -28,6 +30,11 @@ class Business extends Model
         'shopOpeningBalance',
         'tax_name',
         'tax_no',
+        'dl_number',
+    ];
+
+    protected $casts = [
+        'enabled_modules' => 'array',
     ];
 
     public function enrolled_plan()

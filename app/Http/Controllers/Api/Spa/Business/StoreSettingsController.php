@@ -193,8 +193,11 @@ class StoreSettingsController extends Controller
             'phoneNumber' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string', 'max:250'],
             'business_category_id' => ['required', 'exists:business_categories,id'],
+            'app_mode' => ['nullable', 'in:pharmacy,hospital'],
+            'enabled_modules' => ['nullable', 'array'],
             'tax_name' => ['nullable', 'string', 'max:100'],
             'tax_no' => ['nullable', 'string', 'max:100'],
+            'dl_number' => ['nullable', 'string', 'max:120'],
             'email' => ['nullable', 'email', 'max:255'],
             'sale_rounding_option' => ['nullable', 'string', 'max:50'],
             'invoice_note' => ['nullable', 'string', 'max:500'],
@@ -205,8 +208,15 @@ class StoreSettingsController extends Controller
             'phoneNumber' => $validated['phoneNumber'] ?? null,
             'address' => $validated['address'] ?? null,
             'business_category_id' => $validated['business_category_id'],
+            'app_mode' => $validated['app_mode'] ?? ($business->app_mode ?? 'pharmacy'),
+            'enabled_modules' => array_key_exists('enabled_modules', $validated)
+                ? $validated['enabled_modules']
+                : $business->enabled_modules,
             'tax_name' => $validated['tax_name'] ?? null,
             'tax_no' => $validated['tax_no'] ?? null,
+            'dl_number' => array_key_exists('dl_number', $validated)
+                ? $validated['dl_number']
+                : $business->dl_number,
         ]);
 
         $bizOpt = Option::where('key', 'business-settings')
@@ -216,6 +226,9 @@ class StoreSettingsController extends Controller
         $newVal = array_merge($existingVal, [
             'business_id' => $business->id,
             'email' => $validated['email'] ?? ($existingVal['email'] ?? ''),
+            'dl_no' => array_key_exists('dl_number', $validated)
+                ? ($validated['dl_number'] ?? '')
+                : ($existingVal['dl_no'] ?? ''),
             'sale_rounding_option' => $validated['sale_rounding_option'] ?? ($existingVal['sale_rounding_option'] ?? 'none'),
             'invoice_note' => $validated['invoice_note'] ?? ($existingVal['invoice_note'] ?? ''),
         ]);

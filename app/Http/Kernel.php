@@ -73,6 +73,7 @@ class Kernel extends HttpKernel
         'admin' => \App\Http\Middleware\AdminMiddleware::class,
         'admin.api' => \App\Http\Middleware\AdminApiMiddleware::class,
         'business.api' => \App\Http\Middleware\BusinessApiMiddleware::class,
+        'hospital.mode' => \App\Http\Middleware\EnsureHospitalMode::class,
         // 'token_expired' => \App\Http\Middleware\TokenExpired::class,
     ];
 }
