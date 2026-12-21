@@ -309,6 +309,23 @@ Route::prefix('spa/business')->middleware(['auth:sanctum', 'business.api'])->gro
         Route::post('/indents/{indent}/issue', [SpaBusiness\HmsIndentController::class, 'issue']);
         Route::post('/indents/{indent}/return', [SpaBusiness\HmsIndentController::class, 'returnItems']);
         Route::patch('/indents/{indent}/cancel', [SpaBusiness\HmsIndentController::class, 'cancel']);
+
+        // Lab/Diagnostics, Insurance/TPA & Consolidated Discharge Billing
+        Route::get('/lab-billing/meta', [SpaBusiness\HmsLabBillingController::class, 'meta']);
+        Route::get('/lab/tests', [SpaBusiness\HmsLabBillingController::class, 'tests']);
+        Route::post('/lab/tests', [SpaBusiness\HmsLabBillingController::class, 'storeTest']);
+        Route::delete('/lab/tests/{test}', [SpaBusiness\HmsLabBillingController::class, 'destroyTest']);
+        Route::get('/lab/orders', [SpaBusiness\HmsLabBillingController::class, 'orders']);
+        Route::post('/lab/orders', [SpaBusiness\HmsLabBillingController::class, 'storeOrder']);
+        Route::patch('/lab/orders/{order}/result', [SpaBusiness\HmsLabBillingController::class, 'updateOrderResult']);
+
+        Route::get('/insurance', [SpaBusiness\HmsLabBillingController::class, 'insurance']);
+        Route::post('/insurance', [SpaBusiness\HmsLabBillingController::class, 'storeInsurance']);
+        Route::delete('/insurance/{provider}', [SpaBusiness\HmsLabBillingController::class, 'destroyInsurance']);
+
+        Route::get('/billing/preview/{admission}', [SpaBusiness\HmsLabBillingController::class, 'billingPreview']);
+        Route::get('/billing', [SpaBusiness\HmsLabBillingController::class, 'bills']);
+        Route::post('/billing', [SpaBusiness\HmsLabBillingController::class, 'storeBill']);
     });
 });
 
