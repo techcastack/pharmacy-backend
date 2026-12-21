@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Business Dashboard - Overall Report</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        .main-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .title {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            margin-bottom: 30px;
+        }
+
+        /* Stats Cards Section */
+        .stats-section {
+            margin-bottom: 40px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+
+        @media (max-width: 1400px) {
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .stat-card {
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid rgba(226, 232, 240, 0.8);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 4px;
+            height: 100%;
+            background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .stat-card:hover::before {
+            opacity: 1;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            border-color: rgba(16, 185, 129, 0.3);
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #64748b;
+            margin: 0 0 12px 0;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            line-height: 1.2;
+        }
+
+        .stat-icon {
+            width: 40px;
+            height: 40px;
+            padding: 8px;
+            border-radius: 10px;
+            background: rgba(16, 185, 129, 0.1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            margin-bottom: 12px;
+        }
+
+        .stat-value {
+            font-size: 1.875rem;
+            font-weight: 700;
+            color: #1e293b;
+            margin: 0 0 8px 0;
+            letter-spacing: -0.02em;
+        }
+
+        .stat-change {
+            margin: 0;
+            font-size: 0.813rem;
+            color: #94a3b8;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-weight: 500;
+        }
+
+        .stat-change .arrow {
+            color: #10b981;
+            font-weight: 700;
+        }
+
+        /* Overall Report Section */
+        .report-container {
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 28px;
+            border: 1px solid rgba(226, 232, 240, 0.8);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+        }
+
+        .report-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 24px;
+        }
+
+        .report-header h4 {
+            font-size: 1.125rem;
+            font-weight: 700;
+            color: #1e293b;
+            margin: 0;
+        }
+
+        .year-selector {
+            position: relative;
+            display: inline-block;
+        }
+
+        .year-selector select {
+            appearance: none;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 8px 32px 8px 12px;
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: #475569;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            min-width: 100px;
+        }
+
+        .year-selector select:hover {
+            background: #f1f5f9;
+            border-color: #a1a9b8;
+        }
+
+        .year-selector select:focus {
+            outline: none;
+            background: #f1f5f9;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .year-selector::after {
+            content: '▼';
+            font-size: 10px;
+            color: #64748b;
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            pointer-events: none;
+        }
+
+        .chart-wrapper {
+            height: 280px;
+            margin: 24px 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        #overallChart {
+            max-height: 280px;
+            filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.08));
+        }
+
+        .chart-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+
+        .chart-value {
+            font-size: 2rem;
+            font-weight: 800;
+            color: #1e293b;
+            margin: 0;
+            letter-spacing: -0.02em;
+            line-height: 1.2;
+        }
+
+        .chart-label {
+            font-size: 0.75rem;
+            color: #94a3b8;
+            margin: 6px 0 0 0;
+            text-transform: uppercase;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+        }
+
+        .legend-list {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 6px 0;
+            border-radius: 8px;
+            transition: background-color 0.2s ease;
+        }
+
+        .legend-item:hover {
+            background-color: #f8fafc;
+        }
+
+        .legend-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .legend-circle {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .legend-label {
+            margin: 0;
+            font-size: 0.875rem;
+            color: #64748b;
+            font-weight: 500;
+        }
+
+        .legend-value {
+            margin: 0;
+            font-size: 0.938rem;
+            font-weight: 700;
+            color: #1e293b;
+        }
+
+        .sales-color { background: #8b5cf6; }
+        .purchase-color { background: #38bdf8; }
+        .income-color { background: #fbbf24; }
+        .expense-color { background: #f87171; }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <h1 class="title">Business Dashboard</h1>
+
+        <!-- Stats Cards Section -->
+        <div class="stats-section">
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h6 class="stat-label">Total Customer</h6>
+                    <div class="stat-icon">👤</div>
+                    <h4 class="stat-value">1</h4>
+                    <p class="stat-change"><span class="arrow">↑</span> 0% + 0 Today</p>
+                </div>
+                <div class="stat-card">
+                    <h6 class="stat-label">Total Supplier</h6>
+                    <div class="stat-icon">👥</div>
+                    <h4 class="stat-value">1</h4>
+                    <p class="stat-change"><span class="arrow">↑</span> 100% + 1 Today</p>
+                </div>
+                <div class="stat-card">
+                    <h6 class="stat-label">Stock Medicine</h6>
+                    <div class="stat-icon">💊</div>
+                    <h4 class="stat-value">56</h4>
+                    <p class="stat-change"><span class="arrow">↑</span> 100% + 56 Today</p>
+                </div>
+                <div class="stat-card">
+                    <h6 class="stat-label">Expired Medicine</h6>
+                    <div class="stat-icon">⚠️</div>
+                    <h4 class="stat-value">0</h4>
+                    <p class="stat-change"><span class="arrow">↑</span> 0% + 0 Today</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Overall Report Section -->
+        <div class="report-container">
+            <div class="report-header">
+                <h4>Overall Report</h4>
+                <div class="year-selector">
+                    <select id="yearSelect" onchange="updateChart()">
+                        <option value="2026" selected>2026</option>
+                        <option value="2025">2025</option>
+                        <option value="2024">2024</option>
+                        <option value="2023">2023</option>
+                        <option value="2022">2022</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="chart-wrapper">
+                <canvas id="overallChart"></canvas>
+                <div class="chart-center">
+                    <h2 class="chart-value" id="chartValue">107.74KFC</h2>
+                    <p class="chart-label">Today's Profit</p>
+                </div>
+            </div>
+
+            <div class="legend-list">
+                <div class="legend-item">
+                    <div class="legend-left">
+                        <div class="legend-circle sales-color"></div>
+                        <p class="legend-label">Sales</p>
+                    </div>
+                    <p class="legend-value" id="saleValue">830.14KFC</p>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-left">
+                        <div class="legend-circle purchase-color"></div>
+                        <p class="legend-label">Purchase</p>
+                    </div>
+                    <p class="legend-value" id="purchaseValue">263.51KFC</p>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-left">
+                        <div class="legend-circle income-color"></div>
+                        <p class="legend-label">Income</p>
+                    </div>
+                    <p class="legend-value" id="incomeValue">108.74KFC</p>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-left">
+                        <div class="legend-circle expense-color"></div>
+                        <p class="legend-label">Expense</p>
+                    </div>
+                    <p class="legend-value" id="expenseValue">25.1KFC</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let chartInstance = null;
+
+        const sampleData = {
+            2026: {
+                profit: 107.74,
+                sales: 830.14,
+                purchase: 263.51,
+                income: 108.74,
+                expense: 25.1
+            },
+            2025: {
+                profit: 92.45,
+                sales: 745.20,
+                purchase: 235.30,
+                income: 95.60,
+                expense: 20.5
+            },
+            2024: {
+                profit: 78.30,
+                sales: 650.80,
+                purchase: 210.40,
+                income: 85.20,
+                expense: 18.7
+            },
+            2023: {
+                profit: 65.15,
+                sales: 580.50,
+                purchase: 190.25,
+                income: 72.30,
+                expense: 15.3
+            },
+            2022: {
+                profit: 52.40,
+                sales: 510.20,
+                purchase: 165.80,
+                income: 62.10,
+                expense: 12.8
+            }
+        };
+
+        function updateChart() {
+            const year = document.getElementById('yearSelect').value;
+            const data = sampleData[year];
+
+            document.getElementById('chartValue').textContent = data.profit.toFixed(2) + 'KFC';
+            document.getElementById('saleValue').textContent = data.sales.toFixed(2) + 'KFC';
+            document.getElementById('purchaseValue').textContent = data.purchase.toFixed(2) + 'KFC';
+            document.getElementById('incomeValue').textContent = data.income.toFixed(2) + 'KFC';
+            document.getElementById('expenseValue').textContent = data.expense.toFixed(2) + 'KFC';
+
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            const ctx = document.getElementById('overallChart').getContext('2d');
+            chartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Sales', 'Purchase', 'Income', 'Expense'],
+                    datasets: [{
+                        data: [data.sales, data.purchase, data.income, data.expense],
+                        backgroundColor: ['#8b5cf6', '#38bdf8', '#fbbf24', '#f87171'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff',
+                        borderRadius: 8,
+                        spacing: 3,
+                        hoverOffset: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    cutout: '75%',
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            enabled: true,
+                            backgroundColor: 'rgba(30, 41, 59, 0.8)',
+                            titleColor: '#ffffff',
+                            bodyColor: '#ffffff',
+                            borderColor: '#e2e8f0',
+                            borderWidth: 1,
+                            padding: 10,
+                            displayColors: true,
+                            callbacks: {
+                                label: function(context) {
+                                    return context.parsed.toFixed(2) + 'KFC';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        document.addEventListener('DOMContentLoaded', updateChart);
+    </script>
+</body>
+</html>
