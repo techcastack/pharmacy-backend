@@ -783,4 +783,151 @@ class PurchaseController extends Controller
             'message' => __('Purchase request deleted.'),
         ]);
     }
+
+    public function importCsv(Request $request): JsonResponse
+    {
+        $request->validate([
+            'party_id' => ['required', 'exists:parties,id'],
+            'payment_type_id' => ['nullable', 'exists:payment_types,id'],
+            'file' => ['required', 'file', 'mimes:csv,txt,xlsx,xls', 'max:5120'],
+        ]);
+
+        $businessId = $request->user()->business_id;
+        Party::where('business_id', $businessId)->findOrFail((int) $request->input('party_id'));
+
+        $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($request->file('file')->getRealPath());
+        $rows = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
+        if (count($rows) < 2) {
+            return response()->json(['message' => __('CSV has no data rows.')], 422);
+        }
+
+        $headers = array_map(fn ($h) => strtolower(trim((string) $h)), $rows[0]);
+        $ptId = $request->input('payment_type_id')
+            ?: PaymentType::firstOrCreate(['business_id' => $businessId, 'name' => 'Cash'], ['status' => 1])->id;
+
+        $result = DB::transaction(function () use ($rows, $headers, $businessId, $ptId, $request) {
+            $items = [];
+            $subtotal = 0.0;
+
+            foreach (array_slice($rows, 1) as $row) {
+                if (count(array_filter($row, fn ($v) => $v !== null && trim((string) $v) !== '')) === 0) {
+                    continue;
+                }
+                $assoc = [];
+                foreach ($headers as $idx => $key) {
+                    if ($key !== '') {
+                        $assoc[$key] = trim((string) ($row[$idx] ?? ''));
+                    }
+                }
+                $name = $assoc['product_name'] ?? $assoc['productname'] ?? $assoc['medicine'] ?? $assoc['name'] ?? '';
+                if ($name === '') {
+                    continue;
+                }
+
+                $qty = max(0.01, (float) ($assoc['qty'] ?? $assoc['quantity'] ?? 1));
+                $freeQty = max(0.0, (float) ($assoc['free_qty'] ?? $assoc['free'] ?? 0));
+                $schemeDisc = min(100.0, max(0.0, (float) ($assoc['scheme_discount_pct'] ?? $assoc['disc_pct'] ?? 0)));
+                $cost = max(0.0, (float) ($assoc['purchase_price'] ?? $assoc['purchase_with_tax'] ?? $assoc['rate'] ?? $assoc['cost'] ?? 0));
+                $mrp = max(0.0, (float) ($assoc['sales_price'] ?? $assoc['mrp'] ?? $cost));
+                $batchNo = ($assoc['batch_no'] ?? $assoc['batch'] ?? '') !== '' ? ($assoc['batch_no'] ?? $assoc['batch']) : ('IMP-' . strtoupper(substr(md5($name . microtime()), 0, 5)));
+                $expDate = !empty($assoc['expire_date'] ?? $assoc['expiry'] ?? '') ? ($assoc['expire_date'] ?? $assoc['expiry']) : null;
+                $mfgDate = !empty($assoc['mfg_date'] ?? '') ? $assoc['mfg_date'] : null;
+                $hsn = ($assoc['hsn_code'] ?? $assoc['hsn'] ?? '') !== '' ? ($assoc['hsn_code'] ?? $assoc['hsn']) : null;
+
+                $product = Product::where('business_id', $businessId)
+                    ->whereRaw('LOWER(TRIM(productName)) = ?', [strtolower($name)])
+                    ->first();
+
+                if (!$product) {
+                    $product = Product::create([
+                        'business_id' => $businessId,
+                        'productName' => $name,
+                        'productCode' => 'IMP-' . str_pad((string) ((Product::max('id') ?? 0) + 1), 4, '0', STR_PAD_LEFT),
+                        'hsn_code' => $hsn,
+                        'purchase_without_tax' => $cost,
+                        'purchase_with_tax' => $cost,
+                        'sales_price' => $mrp,
+                        'wholesale_price' => $mrp,
+                        'alert_qty' => 5,
+                    ]);
+                }
+
+                $linePayable = round(($qty * $cost) * (1.0 - $schemeDisc / 100.0), 2);
+                $totalStockQty = $qty + $freeQty;
+                $landed = $totalStockQty > 0 ? round($linePayable / $totalStockQty, 4) : $cost;
+                $subtotal += $linePayable;
+
+                $existing = Stock::where([
+                    'batch_no' => $batchNo,
+                    'business_id' => $businessId,
+                    'product_id' => $product->id,
+                ])->first();
+
+                $stock = Stock::updateOrCreate(
+                    ['batch_no' => $batchNo, 'business_id' => $businessId, 'product_id' => $product->id],
+                    [
+                        'productStock' => ($existing->productStock ?? 0) + $totalStockQty,
+                        'purchase_without_tax' => $landed,
+                        'purchase_with_tax' => $landed,
+                        'sales_price' => $mrp,
+                        'wholesale_price' => $mrp,
+                        'dealer_price' => $mrp,
+                        'mfg_date' => $mfgDate,
+                        'expire_date' => $expDate,
+                    ]
+                );
+
+                $items[] = [
+                    'stock_id' => $stock->id,
+                    'product_id' => $product->id,
+                    'batch_no' => $batchNo,
+                    'quantities' => $qty,
+                    'free_qty' => $freeQty,
+                    'scheme_discount_pct' => $schemeDisc,
+                    'effective_landed_cost' => $landed,
+                    'purchase_without_tax' => $cost,
+                    'purchase_with_tax' => $cost,
+                    'profit_percent' => 0,
+                    'sales_price' => $mrp,
+                    'wholesale_price' => $mrp,
+                    'dealer_price' => $mrp,
+                    'expire_date' => $expDate,
+                    'mfg_date' => $mfgDate,
+                ];
+            }
+
+            if (empty($items)) {
+                abort(422, 'No valid rows found in CSV.');
+            }
+
+            $purchase = Purchase::create([
+                'business_id' => $businessId,
+                'user_id' => $request->user()->id,
+                'party_id' => (int) $request->input('party_id'),
+                'payment_type_id' => (int) $ptId,
+                'totalAmount' => round($subtotal, 2),
+                'paidAmount' => round($subtotal, 2),
+                'dueAmount' => 0,
+                'purchaseDate' => now(),
+                'status' => 'final',
+                'isPaid' => 1,
+                'note' => 'Imported via Distributor CSV',
+            ]);
+
+            foreach ($items as &$it) {
+                $it['purchase_id'] = $purchase->id;
+            }
+            PurchaseDetails::insert($items);
+
+            return ['purchase' => $purchase, 'count' => count($items)];
+        });
+
+        return response()->json([
+            'message' => __('Imported :count item(s) into Purchase :inv.', [
+                'count' => $result['count'],
+                'inv' => $result['purchase']->invoiceNumber,
+            ]),
+            'data' => $result['purchase']->load(['party:id,name', 'details.product:id,productName']),
+        ], 201);
+    }
 }

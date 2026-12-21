@@ -182,12 +182,19 @@ Route::prefix('spa/business')->middleware(['auth:sanctum', 'business.api'])->gro
     Route::delete('/purchase-requests/{purchaseRequest}', [SpaBusiness\PurchaseController::class, 'destroyRequest']);
     Route::get('/purchases', [SpaBusiness\PurchaseController::class, 'index']);
     Route::get('/purchases/near-expiry', [SpaBusiness\PurchaseController::class, 'nearExpiry']);
+    Route::post('/purchases/import-csv', [SpaBusiness\PurchaseController::class, 'importCsv']);
     Route::get('/purchases/{purchase}', [SpaBusiness\PurchaseController::class, 'show']);
     Route::post('/purchases', [SpaBusiness\PurchaseController::class, 'store']);
     Route::delete('/purchases/{purchase}', [SpaBusiness\PurchaseController::class, 'destroy']);
     Route::get('/purchase-returns', [SpaBusiness\PurchaseController::class, 'returns']);
     Route::post('/purchase-returns', [SpaBusiness\PurchaseController::class, 'storeReturn']);
     Route::patch('/purchase-returns/{purchaseReturn}/settlement', [SpaBusiness\PurchaseController::class, 'updateReturnSettlement']);
+
+    // Chronic Refill Reminders (Both Modes)
+    Route::get('/refills', [SpaBusiness\RefillReminderController::class, 'index']);
+    Route::post('/refills', [SpaBusiness\RefillReminderController::class, 'store']);
+    Route::patch('/refills/{refillReminder}/mark-reminded', [SpaBusiness\RefillReminderController::class, 'markReminded']);
+    Route::delete('/refills/{refillReminder}', [SpaBusiness\RefillReminderController::class, 'destroy']);
 
     // Parties & Dues
     Route::get('/parties', [SpaBusiness\PartyDueController::class, 'parties']);
