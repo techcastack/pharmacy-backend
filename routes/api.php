@@ -301,6 +301,14 @@ Route::prefix('spa/business')->middleware(['auth:sanctum', 'business.api'])->gro
         Route::post('/admissions/{admission}/discharge', [SpaBusiness\HmsIpdController::class, 'discharge']);
         Route::get('/admissions/{admission}/notes', [SpaBusiness\HmsIpdController::class, 'notes']);
         Route::post('/admissions/{admission}/notes', [SpaBusiness\HmsIpdController::class, 'storeNote']);
+
+        // Hospital Pharmacy: Ward Indents & Discharge Medicine Returns
+        Route::get('/indents/meta', [SpaBusiness\HmsIndentController::class, 'meta']);
+        Route::get('/indents', [SpaBusiness\HmsIndentController::class, 'index']);
+        Route::post('/indents', [SpaBusiness\HmsIndentController::class, 'store']);
+        Route::post('/indents/{indent}/issue', [SpaBusiness\HmsIndentController::class, 'issue']);
+        Route::post('/indents/{indent}/return', [SpaBusiness\HmsIndentController::class, 'returnItems']);
+        Route::patch('/indents/{indent}/cancel', [SpaBusiness\HmsIndentController::class, 'cancel']);
     });
 });
 
