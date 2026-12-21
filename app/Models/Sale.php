@@ -18,6 +18,9 @@ class Sale extends Model
     protected $fillable = [
         'business_id',
         'party_id',
+        'patient_id',
+        'doctor_id',
+        'prescription_id',
         'user_id',
         'tax_id',
         'discountAmount',

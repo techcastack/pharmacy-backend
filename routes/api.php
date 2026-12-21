@@ -276,6 +276,17 @@ Route::prefix('spa/business')->middleware(['auth:sanctum', 'business.api'])->gro
         Route::get('/patients/{patient}', [SpaBusiness\HmsCoreController::class, 'showPatient']);
         Route::put('/patients/{patient}', [SpaBusiness\HmsCoreController::class, 'updatePatient']);
         Route::delete('/patients/{patient}', [SpaBusiness\HmsCoreController::class, 'destroyPatient']);
+
+        // OPD Appointments, Queue, Vitals & e-Prescriptions
+        Route::get('/opd/meta', [SpaBusiness\HmsOpdController::class, 'meta']);
+        Route::get('/appointments', [SpaBusiness\HmsOpdController::class, 'appointments']);
+        Route::post('/appointments', [SpaBusiness\HmsOpdController::class, 'storeAppointment']);
+        Route::patch('/appointments/{appointment}/status', [SpaBusiness\HmsOpdController::class, 'updateAppointmentStatus']);
+        Route::patch('/appointments/{appointment}/vitals', [SpaBusiness\HmsOpdController::class, 'updateVitals']);
+
+        Route::get('/prescriptions', [SpaBusiness\HmsOpdController::class, 'prescriptions']);
+        Route::post('/prescriptions', [SpaBusiness\HmsOpdController::class, 'storePrescription']);
+        Route::get('/prescriptions/{prescription}/pos-payload', [SpaBusiness\HmsOpdController::class, 'posPayload']);
     });
 });
 

@@ -133,6 +133,9 @@ class PosSaleController extends Controller
 
         $validated = $request->validate([
             'party_id' => ['nullable', 'exists:parties,id'],
+            'patient_id' => ['nullable', 'integer'],
+            'doctor_id' => ['nullable', 'integer'],
+            'prescription_id' => ['nullable', 'integer'],
             'payment_type_id' => ['required', 'exists:payment_types,id'],
             'tax_id' => ['nullable', 'exists:taxes,id'],
             'tax_rate' => ['nullable', 'numeric', 'min:0'],
@@ -274,6 +277,9 @@ class PosSaleController extends Controller
                 'rx_patient_name' => !empty($validated['rx_patient_name']) ? trim($validated['rx_patient_name']) : null,
                 'rx_patient_age_gender' => !empty($validated['rx_patient_age_gender']) ? trim($validated['rx_patient_age_gender']) : null,
                 'party_id' => $validated['party_id'] ?? null,
+                'patient_id' => $validated['patient_id'] ?? null,
+                'doctor_id' => $validated['doctor_id'] ?? null,
+                'prescription_id' => $validated['prescription_id'] ?? null,
                 'saleDate' => $validated['saleDate'] ?? now(),
                 'tax_id' => $validated['tax_id'] ?? null,
                 'tax_amount' => $taxAmount,
@@ -368,6 +374,15 @@ class PosSaleController extends Controller
 
             SaleDetails::insert($details);
             $sale->update(['lossProfit' => $totalLossProfit]);
+
+            if (!empty($validated['prescription_id']) && \Illuminate\Support\Facades\Schema::hasTable('hms_prescriptions')) {
+                \App\Models\HmsPrescription::where('business_id', $businessId)
+                    ->where('id', (int) $validated['prescription_id'])
+                    ->update([
+                        'status' => 'dispensed',
+                        'dispensed_sale_id' => $sale->id,
+                    ]);
+            }
 
             return response()->json([
                 'message' => __('Sale completed successfully.'),
