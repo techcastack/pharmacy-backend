@@ -67,12 +67,26 @@ class StoreSettingsController extends Controller
             'email_verified_at' => now(),
         ]);
 
+        DB::table('business_user')->updateOrInsert(
+            ['user_id' => $staff->id, 'business_id' => $request->user()->business_id],
+            [
+                'role' => 'staff',
+                'hms_doctor_id' => $staff->hms_doctor_id,
+                'staff_preset' => $staff->staff_preset,
+                'visibility' => json_encode($staff->visibility ?? []),
+                'is_default' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        );
+
         return response()->json(['message' => __('Staff account created successfully.'), 'data' => $staff], 201);
     }
 
     public function destroyStaff(Request $request, User $user): JsonResponse
     {
         abort_if($user->business_id !== $request->user()->business_id || $user->role !== 'staff', 403);
+        DB::table('business_user')->where('user_id', $user->id)->where('business_id', $request->user()->business_id)->delete();
         $user->delete();
         return response()->json(['message' => __('Staff account deleted.')]);
     }
@@ -100,6 +114,17 @@ class StoreSettingsController extends Controller
             'visibility' => $validated['visibility'] ?? $user->visibility,
             'password' => !empty($validated['password']) ? Hash::make($validated['password']) : $user->password,
         ]);
+
+        DB::table('business_user')->updateOrInsert(
+            ['user_id' => $user->id, 'business_id' => $request->user()->business_id],
+            [
+                'role' => 'staff',
+                'hms_doctor_id' => $user->hms_doctor_id,
+                'staff_preset' => $user->staff_preset,
+                'visibility' => json_encode($user->visibility ?? []),
+                'updated_at' => now(),
+            ],
+        );
 
         return response()->json(['message' => __('Staff permissions updated.'), 'data' => $user->fresh()]);
     }

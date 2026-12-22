@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
@@ -60,5 +61,20 @@ class User extends Authenticatable
     public function business(): BelongsTo
     {
         return $this->belongsTo(Business::class);
+    }
+
+    public function businesses(): BelongsToMany
+    {
+        return $this->belongsToMany(Business::class, 'business_user')
+            ->withPivot(['role', 'hms_doctor_id', 'staff_preset', 'visibility', 'is_default'])
+            ->withTimestamps();
+    }
+
+    public function canAccessBusinessId(int $businessId): bool
+    {
+        if ((int) $this->business_id === $businessId) {
+            return true;
+        }
+        return $this->businesses()->where('businesses.id', $businessId)->exists();
     }
 }

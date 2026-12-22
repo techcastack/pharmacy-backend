@@ -225,6 +225,12 @@ Route::prefix('spa/business')->middleware(['auth:sanctum', 'business.api'])->gro
     Route::post('/shifts/open', [SpaBusiness\CashShiftController::class, 'open']);
     Route::post('/shifts/{cashShift}/close', [SpaBusiness\CashShiftController::class, 'close']);
 
+    // Multi-Branch / Multi-Store (1 login -> multiple hospitals & pharmacy stores)
+    Route::get('/branches', [SpaBusiness\BranchController::class, 'index']);
+    Route::get('/branches/overview', [SpaBusiness\BranchController::class, 'overview']);
+    Route::post('/branches', [SpaBusiness\BranchController::class, 'store']);
+    Route::post('/branches/switch', [SpaBusiness\BranchController::class, 'switch']);
+
     // Store Settings, Staff, Payment Types, Taxes, Subscriptions
     Route::get('/staff', [SpaBusiness\StoreSettingsController::class, 'staff']);
     Route::post('/staff', [SpaBusiness\StoreSettingsController::class, 'storeStaff']);
