@@ -12,8 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('businesses', function (Blueprint $table) {
-            $table->string('tax_name')->nullable()->after('phoneNumber');
-            $table->string('tax_no')->nullable()->after('tax_name');
+            $table->string('tax_name')->nullable();
+            $table->string('tax_no')->nullable();
         });
     }
 

@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::table('hms_appointments', function (Blueprint $table) {
             if (!Schema::hasColumn('hms_appointments', 'cancel_reason')) {
-                $table->string('cancel_reason', 255)->nullable()->after('notes');
+                $table->string('cancel_reason', 255)->nullable();
             }
         });
     }

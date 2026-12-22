@@ -11,25 +11,25 @@ return new class extends Migration
     {
         Schema::table('products', function (Blueprint $table) {
             if (!Schema::hasColumn('products', 'composition_salt')) {
-                $table->string('composition_salt', 191)->nullable()->after('productName');
+                $table->string('composition_salt', 191)->nullable();
             }
             if (!Schema::hasColumn('products', 'hsn_code')) {
-                $table->string('hsn_code', 20)->nullable()->after('productCode');
+                $table->string('hsn_code', 20)->nullable();
             }
             if (!Schema::hasColumn('products', 'drug_schedule')) {
-                $table->string('drug_schedule', 10)->default('General')->after('hsn_code');
+                $table->string('drug_schedule', 10)->default('General');
             }
             if (!Schema::hasColumn('products', 'rack_location')) {
-                $table->string('rack_location', 50)->nullable()->after('drug_schedule');
+                $table->string('rack_location', 50)->nullable();
             }
             if (!Schema::hasColumn('products', 'pack_size')) {
-                $table->unsignedInteger('pack_size')->default(1)->after('rack_location');
+                $table->unsignedInteger('pack_size')->default(1);
             }
             if (!Schema::hasColumn('products', 'loose_unit_name')) {
-                $table->string('loose_unit_name', 30)->nullable()->after('pack_size');
+                $table->string('loose_unit_name', 30)->nullable();
             }
             if (!Schema::hasColumn('products', 'allow_loose_sale')) {
-                $table->boolean('allow_loose_sale')->default(false)->after('loose_unit_name');
+                $table->boolean('allow_loose_sale')->default(false);
             }
         });
 
@@ -43,10 +43,10 @@ return new class extends Migration
 
         Schema::table('sale_details', function (Blueprint $table) {
             if (!Schema::hasColumn('sale_details', 'sale_unit_type')) {
-                $table->string('sale_unit_type', 10)->default('strip')->after('quantities');
+                $table->string('sale_unit_type', 10)->default('strip');
             }
             if (!Schema::hasColumn('sale_details', 'pack_size')) {
-                $table->unsignedInteger('pack_size')->default(1)->after('sale_unit_type');
+                $table->unsignedInteger('pack_size')->default(1);
             }
         });
 

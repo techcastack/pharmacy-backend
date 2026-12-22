@@ -13,13 +13,13 @@ return new class extends Migration
     {
         Schema::table('sales', function (Blueprint $table) {
             if (!Schema::hasColumn('sales', 'bill_date')) {
-                $table->date('bill_date')->nullable()->after('shipping_charge');
+                $table->date('bill_date')->nullable();
             }
         });
 
         Schema::table('purchases', function (Blueprint $table) {
             if (!Schema::hasColumn('purchases', 'bill_date')) {
-                $table->date('bill_date')->nullable()->after('shipping_charge');
+                $table->date('bill_date')->nullable();
             }
         });
     }

@@ -10,10 +10,10 @@ return new class extends Migration
     {
         Schema::table('hms_ipd_admissions', function (Blueprint $table) {
             if (!Schema::hasColumn('hms_ipd_admissions', 'checklist_json')) {
-                $table->json('checklist_json')->nullable()->after('advance_amount');
+                $table->json('checklist_json')->nullable();
             }
             if (!Schema::hasColumn('hms_ipd_admissions', 'insurance_status')) {
-                $table->string('insurance_status', 20)->default('none')->after('checklist_json');
+                $table->string('insurance_status', 20)->default('none');
             }
         });
     }
