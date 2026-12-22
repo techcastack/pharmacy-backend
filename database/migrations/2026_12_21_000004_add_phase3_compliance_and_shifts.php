@@ -34,19 +34,19 @@ return new class extends Migration
 
         Schema::table('sales', function (Blueprint $table) {
             if (!Schema::hasColumn('sales', 'prescriber_name')) {
-                $table->string('prescriber_name', 120)->nullable()->after('type');
+                $table->string('prescriber_name', 120)->nullable();
             }
             if (!Schema::hasColumn('sales', 'prescriber_reg_no')) {
-                $table->string('prescriber_reg_no', 60)->nullable()->after('prescriber_name');
+                $table->string('prescriber_reg_no', 60)->nullable();
             }
             if (!Schema::hasColumn('sales', 'rx_patient_name')) {
-                $table->string('rx_patient_name', 120)->nullable()->after('prescriber_reg_no');
+                $table->string('rx_patient_name', 120)->nullable();
             }
             if (!Schema::hasColumn('sales', 'rx_patient_age_gender')) {
-                $table->string('rx_patient_age_gender', 40)->nullable()->after('rx_patient_name');
+                $table->string('rx_patient_age_gender', 40)->nullable();
             }
             if (!Schema::hasColumn('sales', 'cash_shift_id')) {
-                $table->unsignedBigInteger('cash_shift_id')->nullable()->after('user_id');
+                $table->unsignedBigInteger('cash_shift_id')->nullable();
             }
         });
     }

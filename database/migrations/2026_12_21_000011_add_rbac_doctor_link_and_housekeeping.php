@@ -10,10 +10,10 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table) {
             if (!Schema::hasColumn('users', 'hms_doctor_id')) {
-                $table->unsignedBigInteger('hms_doctor_id')->nullable()->after('business_id');
+                $table->unsignedBigInteger('hms_doctor_id')->nullable();
             }
             if (!Schema::hasColumn('users', 'staff_preset')) {
-                $table->string('staff_preset', 40)->nullable()->after('hms_doctor_id');
+                $table->string('staff_preset', 40)->nullable();
             }
         });
 

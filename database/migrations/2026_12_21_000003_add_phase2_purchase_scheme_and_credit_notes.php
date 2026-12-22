@@ -11,13 +11,13 @@ return new class extends Migration
     {
         Schema::table('purchase_details', function (Blueprint $table) {
             if (!Schema::hasColumn('purchase_details', 'free_qty')) {
-                $table->decimal('free_qty', 12, 2)->default(0)->after('quantities');
+                $table->decimal('free_qty', 12, 2)->default(0);
             }
             if (!Schema::hasColumn('purchase_details', 'scheme_discount_pct')) {
-                $table->decimal('scheme_discount_pct', 6, 2)->default(0)->after('free_qty');
+                $table->decimal('scheme_discount_pct', 6, 2)->default(0);
             }
             if (!Schema::hasColumn('purchase_details', 'effective_landed_cost')) {
-                $table->decimal('effective_landed_cost', 12, 4)->default(0)->after('scheme_discount_pct');
+                $table->decimal('effective_landed_cost', 12, 4)->default(0);
             }
         });
 
@@ -27,22 +27,22 @@ return new class extends Migration
 
         Schema::table('purchase_returns', function (Blueprint $table) {
             if (!Schema::hasColumn('purchase_returns', 'credit_note_no')) {
-                $table->string('credit_note_no', 60)->nullable()->after('return_date');
+                $table->string('credit_note_no', 60)->nullable();
             }
             if (!Schema::hasColumn('purchase_returns', 'credit_note_date')) {
-                $table->date('credit_note_date')->nullable()->after('credit_note_no');
+                $table->date('credit_note_date')->nullable();
             }
             if (!Schema::hasColumn('purchase_returns', 'credit_note_amount')) {
-                $table->decimal('credit_note_amount', 12, 2)->default(0)->after('credit_note_date');
+                $table->decimal('credit_note_amount', 12, 2)->default(0);
             }
             if (!Schema::hasColumn('purchase_returns', 'settlement_status')) {
-                $table->string('settlement_status', 20)->default('pending')->after('credit_note_amount');
+                $table->string('settlement_status', 20)->default('pending');
             }
             if (!Schema::hasColumn('purchase_returns', 'settlement_note')) {
-                $table->string('settlement_note', 255)->nullable()->after('settlement_status');
+                $table->string('settlement_note', 255)->nullable();
             }
             if (!Schema::hasColumn('purchase_returns', 'settled_at')) {
-                $table->timestamp('settled_at')->nullable()->after('settlement_note');
+                $table->timestamp('settled_at')->nullable();
             }
         });
 

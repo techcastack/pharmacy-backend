@@ -79,7 +79,7 @@ return new class extends Migration
 
         Schema::table('sales', function (Blueprint $table) {
             if (!Schema::hasColumn('sales', 'ipd_admission_id')) {
-                $table->unsignedBigInteger('ipd_admission_id')->nullable()->after('prescription_id');
+                $table->unsignedBigInteger('ipd_admission_id')->nullable();
             }
         });
     }

@@ -12,9 +12,9 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('purchase_details', function (Blueprint $table) {
-            $table->unsignedBigInteger('stock_id')->nullable()->after('id');
-            $table->decimal('dealer_price', 15, 2)->default(0)->after('wholesale_price');
-            $table->date('mfg_date')->nullable()->after('expire_date');
+            $table->unsignedBigInteger('stock_id')->nullable();
+            $table->decimal('dealer_price', 15, 2)->default(0);
+            $table->date('mfg_date')->nullable();
         });
     }
 

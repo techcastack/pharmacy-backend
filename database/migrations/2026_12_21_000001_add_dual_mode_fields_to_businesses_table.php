@@ -11,13 +11,13 @@ return new class extends Migration
     {
         Schema::table('businesses', function (Blueprint $table) {
             if (! Schema::hasColumn('businesses', 'app_mode')) {
-                $table->string('app_mode', 20)->default('pharmacy')->after('business_category_id');
+                $table->string('app_mode', 20)->default('pharmacy');
             }
             if (! Schema::hasColumn('businesses', 'enabled_modules')) {
-                $table->json('enabled_modules')->nullable()->after('app_mode');
+                $table->json('enabled_modules')->nullable();
             }
             if (! Schema::hasColumn('businesses', 'dl_number')) {
-                $table->string('dl_number', 120)->nullable()->after('tax_no');
+                $table->string('dl_number', 120)->nullable();
             }
         });
 

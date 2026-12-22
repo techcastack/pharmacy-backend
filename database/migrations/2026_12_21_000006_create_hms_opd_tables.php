@@ -69,13 +69,13 @@ return new class extends Migration
         // Nullable cross-links on sales — zero hospital dependency in standalone pharmacy mode
         Schema::table('sales', function (Blueprint $table) {
             if (!Schema::hasColumn('sales', 'patient_id')) {
-                $table->unsignedBigInteger('patient_id')->nullable()->after('party_id');
+                $table->unsignedBigInteger('patient_id')->nullable();
             }
             if (!Schema::hasColumn('sales', 'doctor_id')) {
-                $table->unsignedBigInteger('doctor_id')->nullable()->after('patient_id');
+                $table->unsignedBigInteger('doctor_id')->nullable();
             }
             if (!Schema::hasColumn('sales', 'prescription_id')) {
-                $table->unsignedBigInteger('prescription_id')->nullable()->after('doctor_id');
+                $table->unsignedBigInteger('prescription_id')->nullable();
             }
         });
     }

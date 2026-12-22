@@ -10,35 +10,35 @@ return new class extends Migration
     {
         Schema::table('sale_details', function (Blueprint $table) {
             if (!Schema::hasColumn('sale_details', 'net_price')) {
-                $table->decimal('net_price', 12, 2)->default(0)->after('price');
+                $table->decimal('net_price', 12, 2)->default(0);
             }
             if (!Schema::hasColumn('sale_details', 'discount_amount')) {
-                $table->decimal('discount_amount', 12, 2)->default(0)->after('net_price');
+                $table->decimal('discount_amount', 12, 2)->default(0);
             }
             if (!Schema::hasColumn('sale_details', 'gst_rate')) {
-                $table->decimal('gst_rate', 8, 2)->default(0)->after('discount_amount');
+                $table->decimal('gst_rate', 8, 2)->default(0);
             }
             if (!Schema::hasColumn('sale_details', 'tax_type')) {
-                $table->string('tax_type', 20)->default('cgst_sgst')->after('gst_rate');
+                $table->string('tax_type', 20)->default('cgst_sgst');
             }
             if (!Schema::hasColumn('sale_details', 'cgst_percent')) {
-                $table->decimal('cgst_percent', 8, 2)->default(0)->after('tax_type');
+                $table->decimal('cgst_percent', 8, 2)->default(0);
             }
             if (!Schema::hasColumn('sale_details', 'cgst_amount')) {
                 // Stored as line-total CGST amount (cgstUnit * quantities) for accurate SQL GST reports
-                $table->decimal('cgst_amount', 12, 2)->default(0)->after('cgst_percent');
+                $table->decimal('cgst_amount', 12, 2)->default(0);
             }
             if (!Schema::hasColumn('sale_details', 'sgst_percent')) {
-                $table->decimal('sgst_percent', 8, 2)->default(0)->after('cgst_amount');
+                $table->decimal('sgst_percent', 8, 2)->default(0);
             }
             if (!Schema::hasColumn('sale_details', 'sgst_amount')) {
-                $table->decimal('sgst_amount', 12, 2)->default(0)->after('sgst_percent');
+                $table->decimal('sgst_amount', 12, 2)->default(0);
             }
             if (!Schema::hasColumn('sale_details', 'igst_percent')) {
-                $table->decimal('igst_percent', 8, 2)->default(0)->after('sgst_amount');
+                $table->decimal('igst_percent', 8, 2)->default(0);
             }
             if (!Schema::hasColumn('sale_details', 'igst_amount')) {
-                $table->decimal('igst_amount', 12, 2)->default(0)->after('igst_percent');
+                $table->decimal('igst_amount', 12, 2)->default(0);
             }
         });
     }
