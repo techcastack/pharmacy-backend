@@ -276,6 +276,25 @@ Route::prefix('spa/business')->middleware(['auth:sanctum', 'business.api'])->gro
         Route::delete('/housekeeping/{task}', [SpaBusiness\HmsDashboardController::class, 'destroyHousekeeping'])
             ->middleware('biz.perm:hms-housekeeping,delete');
 
+        // Front Office: Visitor Passes & Call/Message/Complaint Logs
+        Route::get('/visitors', [SpaBusiness\HmsFrontDeskController::class, 'visitorPasses'])
+            ->middleware('biz.perm:hms-visitors|hms-patients,read');
+        Route::post('/visitors', [SpaBusiness\HmsFrontDeskController::class, 'storeVisitorPass'])
+            ->middleware('biz.perm:hms-visitors,create');
+        Route::patch('/visitors/{pass}/out', [SpaBusiness\HmsFrontDeskController::class, 'markVisitorOut'])
+            ->middleware('biz.perm:hms-visitors,update');
+        Route::delete('/visitors/{pass}', [SpaBusiness\HmsFrontDeskController::class, 'destroyVisitorPass'])
+            ->middleware('biz.perm:hms-visitors,delete');
+
+        Route::get('/frontdesk-logs', [SpaBusiness\HmsFrontDeskController::class, 'logs'])
+            ->middleware('biz.perm:hms-helpdesk|hms-patients,read');
+        Route::post('/frontdesk-logs', [SpaBusiness\HmsFrontDeskController::class, 'storeLog'])
+            ->middleware('biz.perm:hms-helpdesk,create');
+        Route::patch('/frontdesk-logs/{log}/status', [SpaBusiness\HmsFrontDeskController::class, 'updateLogStatus'])
+            ->middleware('biz.perm:hms-helpdesk,update');
+        Route::delete('/frontdesk-logs/{log}', [SpaBusiness\HmsFrontDeskController::class, 'destroyLog'])
+            ->middleware('biz.perm:hms-helpdesk,delete');
+
         // Departments (read allowed for HMS staff lookups; write requires hms-setup)
         Route::get('/departments', [SpaBusiness\HmsCoreController::class, 'departments']);
         Route::post('/departments', [SpaBusiness\HmsCoreController::class, 'storeDepartment'])
@@ -319,6 +338,8 @@ Route::prefix('spa/business')->middleware(['auth:sanctum', 'business.api'])->gro
             ->middleware('biz.perm:hms-opd,create');
         Route::patch('/appointments/{appointment}/status', [SpaBusiness\HmsOpdController::class, 'updateAppointmentStatus'])
             ->middleware('biz.perm:hms-opd,update');
+        Route::patch('/appointments/{appointment}/reschedule', [SpaBusiness\HmsOpdController::class, 'rescheduleAppointment'])
+            ->middleware('biz.perm:hms-opd,update');
         Route::patch('/appointments/{appointment}/vitals', [SpaBusiness\HmsOpdController::class, 'updateVitals'])
             ->middleware('biz.perm:hms-opd,update');
 
@@ -345,6 +366,8 @@ Route::prefix('spa/business')->middleware(['auth:sanctum', 'business.api'])->gro
             ->middleware('biz.perm:hms-ipd|hms-billing,read');
         Route::post('/admissions', [SpaBusiness\HmsIpdController::class, 'admit'])
             ->middleware('biz.perm:hms-ipd,create');
+        Route::patch('/admissions/{admission}/checklist', [SpaBusiness\HmsIpdController::class, 'updateChecklist'])
+            ->middleware('biz.perm:hms-ipd|hms-patients,update');
         Route::post('/admissions/{admission}/transfer', [SpaBusiness\HmsIpdController::class, 'transfer'])
             ->middleware('biz.perm:hms-ipd,update');
         Route::post('/admissions/{admission}/discharge', [SpaBusiness\HmsIpdController::class, 'discharge'])

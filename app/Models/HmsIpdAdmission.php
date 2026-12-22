@@ -23,6 +23,8 @@ class HmsIpdAdmission extends Model
         'admission_reason',
         'diagnosis',
         'advance_amount',
+        'checklist_json',
+        'insurance_status',
         'status',
         'discharge_summary',
     ];
@@ -31,6 +33,7 @@ class HmsIpdAdmission extends Model
         'admitted_at' => 'datetime',
         'discharged_at' => 'datetime',
         'advance_amount' => 'float',
+        'checklist_json' => 'array',
     ];
 
     protected static function boot()

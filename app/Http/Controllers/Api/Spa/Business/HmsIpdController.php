@@ -52,7 +52,7 @@ class HmsIpdController extends Controller
         $businessId = $request->user()->business_id;
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
-            'ward_type' => ['required', 'in:General,Semi-Private,Private,ICU,NICU,Emergency'],
+            'ward_type' => ['required', 'string', 'max:40'],
             'floor' => ['nullable', 'string', 'max:40'],
             'daily_rate' => ['nullable', 'numeric', 'min:0'],
             'bed_prefix' => ['nullable', 'string', 'max:10'],
@@ -63,7 +63,7 @@ class HmsIpdController extends Controller
             $ward = HmsWard::create([
                 'business_id' => $businessId,
                 'name' => trim($data['name']),
-                'ward_type' => $data['ward_type'],
+                'ward_type' => trim($data['ward_type']),
                 'floor' => !empty($data['floor']) ? trim($data['floor']) : null,
                 'daily_rate' => (float) ($data['daily_rate'] ?? 0),
                 'status' => true,
@@ -178,6 +178,8 @@ class HmsIpdController extends Controller
             'admission_reason' => ['nullable', 'string', 'max:255'],
             'diagnosis' => ['nullable', 'string', 'max:255'],
             'advance_amount' => ['nullable', 'numeric', 'min:0'],
+            'checklist_json' => ['nullable', 'array'],
+            'insurance_status' => ['nullable', 'in:none,pending,verified,rejected'],
         ]);
 
         HmsPatient::where('business_id', $businessId)->findOrFail($data['patient_id']);
@@ -199,6 +201,13 @@ class HmsIpdController extends Controller
                 'admission_reason' => !empty($data['admission_reason']) ? trim($data['admission_reason']) : null,
                 'diagnosis' => !empty($data['diagnosis']) ? trim($data['diagnosis']) : null,
                 'advance_amount' => (float) ($data['advance_amount'] ?? 0),
+                'checklist_json' => $data['checklist_json'] ?? [
+                    'id_proof' => false,
+                    'consent_signed' => false,
+                    'attendant_phone' => false,
+                    'advance_paid' => ((float) ($data['advance_amount'] ?? 0)) > 0,
+                ],
+                'insurance_status' => $data['insurance_status'] ?? 'none',
                 'status' => 'admitted',
             ]);
 
@@ -214,6 +223,34 @@ class HmsIpdController extends Controller
             'message' => __('Patient admitted — :no.', ['no' => $admission->admission_no]),
             'data' => $admission->load(['patient:id,uhid,name', 'doctor:id,name', 'ward:id,name', 'bed:id,bed_no']),
         ], 201);
+    }
+
+    public function updateChecklist(Request $request, HmsIpdAdmission $admission): JsonResponse
+    {
+        abort_if($admission->business_id !== $request->user()->business_id, 403);
+        $data = $request->validate([
+            'checklist_json' => ['nullable', 'array'],
+            'insurance_status' => ['nullable', 'in:none,pending,verified,rejected'],
+        ]);
+
+        $updates = [];
+        if (array_key_exists('checklist_json', $data)) {
+            $updates['checklist_json'] = [
+                'id_proof' => (bool) ($data['checklist_json']['id_proof'] ?? false),
+                'consent_signed' => (bool) ($data['checklist_json']['consent_signed'] ?? false),
+                'attendant_phone' => (bool) ($data['checklist_json']['attendant_phone'] ?? false),
+                'advance_paid' => (bool) ($data['checklist_json']['advance_paid'] ?? false),
+            ];
+        }
+        if (!empty($data['insurance_status'])) {
+            $updates['insurance_status'] = $data['insurance_status'];
+        }
+        $admission->update($updates);
+
+        return response()->json([
+            'message' => __('Paperwork & insurance check updated.'),
+            'data' => $admission->fresh(['patient:id,uhid,name', 'doctor:id,name', 'ward:id,name', 'bed:id,bed_no']),
+        ]);
     }
 
     public function transfer(Request $request, HmsIpdAdmission $admission): JsonResponse

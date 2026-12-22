@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\HmsAppointment;
 use App\Models\HmsBed;
 use App\Models\HmsDoctor;
+use App\Models\HmsFrontdeskLog;
 use App\Models\HmsHousekeepingTask;
 use App\Models\HmsIpdAdmission;
 use App\Models\HmsLabOrder;
 use App\Models\HmsPatient;
+use App\Models\HmsVisitorPass;
 use App\Models\HmsWard;
 use App\Models\HmsWardIndent;
 use Carbon\Carbon;
@@ -47,6 +49,17 @@ class HmsDashboardController extends Controller
         $hkPending = $hkAll->where('status', 'pending')->count();
         $hkInProgress = $hkAll->where('status', 'in_progress')->count();
         $hkCompletedToday = $hkAll->filter(fn ($t) => $t->status === 'completed' && $t->completed_at && Carbon::parse($t->completed_at)->isToday())->count();
+
+        $visitorsInside = HmsVisitorPass::where('business_id', $businessId)->where('status', 'inside')->count();
+        $visitorsToday = HmsVisitorPass::where('business_id', $businessId)->whereDate('in_time', $today)->count();
+        $openComplaints = HmsFrontdeskLog::where('business_id', $businessId)->where('log_type', 'complaint')->where('status', 'open')->count();
+        $urgentOpenLogs = HmsFrontdeskLog::where('business_id', $businessId)->where('priority', 'urgent')->where('status', 'open')->count();
+        $urgentLogs = HmsFrontdeskLog::where('business_id', $businessId)
+            ->where('status', 'open')
+            ->orderByRaw("CASE WHEN priority = 'urgent' THEN 0 ELSE 1 END")
+            ->latest()
+            ->limit(5)
+            ->get(['id', 'log_type', 'name', 'subject', 'assigned_to', 'priority', 'status', 'created_at']);
 
         // 7-day OPD footfall trend
         $trend = [];
@@ -98,10 +111,15 @@ class HmsDashboardController extends Controller
                 'hk_pending' => $hkPending,
                 'hk_in_progress' => $hkInProgress,
                 'hk_completed_today' => $hkCompletedToday,
+                'visitors_inside' => $visitorsInside,
+                'visitors_today' => $visitorsToday,
+                'open_complaints' => $openComplaints,
+                'urgent_open_logs' => $urgentOpenLogs,
             ],
             'trend' => $trend,
             'recent_admissions' => $recentAdmissions,
             'today_queue' => $todayQueue,
+            'urgent_logs' => $urgentLogs,
         ]);
     }
 
