@@ -12,13 +12,27 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('stocks', function (Blueprint $table) {
-            $table->double('purchase_without_tax')->default(0)->after('productStock');
-            $table->double('purchase_with_tax')->default(0)->after('purchase_without_tax');
-            $table->double('profit_percent')->default(0)->after('purchase_with_tax');
-            $table->double('sales_price')->default(0)->after('profit_percent');
-            $table->double('wholesale_price')->default(0)->after('sales_price');
-            $table->double('dealer_price')->default(0)->after('wholesale_price');
-            $table->date('mfg_date')->nullable()->after('batch_no');
+            if (!Schema::hasColumn('stocks', 'purchase_without_tax')) {
+                $table->double('purchase_without_tax')->default(0);
+            }
+            if (!Schema::hasColumn('stocks', 'purchase_with_tax')) {
+                $table->double('purchase_with_tax')->default(0);
+            }
+            if (!Schema::hasColumn('stocks', 'profit_percent')) {
+                $table->double('profit_percent')->default(0);
+            }
+            if (!Schema::hasColumn('stocks', 'sales_price')) {
+                $table->double('sales_price')->default(0);
+            }
+            if (!Schema::hasColumn('stocks', 'wholesale_price')) {
+                $table->double('wholesale_price')->default(0);
+            }
+            if (!Schema::hasColumn('stocks', 'dealer_price')) {
+                $table->double('dealer_price')->default(0);
+            }
+            if (!Schema::hasColumn('stocks', 'mfg_date')) {
+                $table->date('mfg_date')->nullable();
+            }
         });
     }
 
