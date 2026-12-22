@@ -25,6 +25,7 @@ class HmsAppointment extends Model
         'chief_complaint',
         'vitals',
         'notes',
+        'cancel_reason',
     ];
 
     protected $casts = [

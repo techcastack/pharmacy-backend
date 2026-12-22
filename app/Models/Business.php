@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class Business extends Model
@@ -51,5 +52,12 @@ class Business extends Model
     public function users()
     {
         return $this->hasMany(User::class, 'business_id');
+    }
+
+    public function members(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'business_user')
+            ->withPivot(['role', 'hms_doctor_id', 'staff_preset', 'visibility', 'is_default'])
+            ->withTimestamps();
     }
 }

@@ -21,6 +21,7 @@ class HmsOpdController extends Controller
         $businessId = $request->user()->business_id;
 
         return response()->json([
+            'linked_doctor_id' => $request->user()->hms_doctor_id,
             'departments' => HmsDepartment::where('business_id', $businessId)->where('status', true)->orderBy('name')->get(['id', 'name', 'code']),
             'doctors' => HmsDoctor::with('department:id,name')->where('business_id', $businessId)->where('status', true)->orderBy('name')->get(['id', 'name', 'department_id', 'specialization', 'reg_no', 'consultation_fee']),
             'patients' => HmsPatient::where('business_id', $businessId)->latest()->limit(200)->get(['id', 'uhid', 'name', 'phone', 'gender', 'age']),
@@ -39,6 +40,10 @@ class HmsOpdController extends Controller
         $businessId = $request->user()->business_id;
         $date = $request->input('date', now()->toDateString());
         $doctorId = $request->input('doctor_id');
+        // Auto-default linked doctor logins to their own queue unless explicitly requesting scope=all
+        if (! $doctorId && $request->input('scope') !== 'all' && $request->user()->hms_doctor_id) {
+            $doctorId = $request->user()->hms_doctor_id;
+        }
         $status = $request->input('status');
         $search = trim((string) $request->input('search', ''));
 
@@ -61,7 +66,12 @@ class HmsOpdController extends Controller
                 'patient:id,uhid,name,phone,gender,age,blood_group,allergies',
                 'doctor:id,name,specialization,reg_no,department_id',
                 'department:id,name',
-                'prescription:id,appointment_id,rx_no,status',
+                'prescription' => fn ($q) => $q->select(
+                    'hms_prescriptions.id',
+                    'hms_prescriptions.appointment_id',
+                    'hms_prescriptions.rx_no',
+                    'hms_prescriptions.status'
+                ),
             ])
             ->when($status, fn ($q) => $q->where('status', $status))
             ->when($search !== '', function ($q) use ($search) {
@@ -122,11 +132,17 @@ class HmsOpdController extends Controller
         $data = $request->validate([
             'status' => ['nullable', 'in:waiting,in_consultation,completed,cancelled'],
             'payment_status' => ['nullable', 'in:pending,paid'],
+            'cancel_reason' => ['nullable', 'string', 'max:255'],
         ]);
 
         $updates = [];
         if (!empty($data['status'])) {
             $updates['status'] = $data['status'];
+            if ($data['status'] === 'cancelled' && array_key_exists('cancel_reason', $data)) {
+                $updates['cancel_reason'] = $data['cancel_reason'] ? trim($data['cancel_reason']) : null;
+            } elseif ($data['status'] !== 'cancelled') {
+                $updates['cancel_reason'] = null;
+            }
         }
         if (!empty($data['payment_status'])) {
             $updates['payment_status'] = $data['payment_status'];
@@ -136,6 +152,40 @@ class HmsOpdController extends Controller
         return response()->json([
             'message' => __('Appointment updated.'),
             'data' => $appointment->fresh(),
+        ]);
+    }
+
+    public function rescheduleAppointment(Request $request, HmsAppointment $appointment): JsonResponse
+    {
+        $businessId = $request->user()->business_id;
+        abort_if($appointment->business_id !== $businessId, 403);
+
+        $data = $request->validate([
+            'appointment_date' => ['required', 'date'],
+            'doctor_id' => ['required', 'exists:hms_doctors,id'],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $doctor = HmsDoctor::where('business_id', $businessId)->findOrFail($data['doctor_id']);
+        $maxToken = HmsAppointment::where('business_id', $businessId)
+            ->where('doctor_id', $doctor->id)
+            ->whereDate('appointment_date', $data['appointment_date'])
+            ->where('id', '!=', $appointment->id)
+            ->max('token_no');
+
+        $appointment->update([
+            'doctor_id' => $doctor->id,
+            'department_id' => $doctor->department_id,
+            'appointment_date' => $data['appointment_date'],
+            'token_no' => ((int) $maxToken) + 1,
+            'status' => 'waiting',
+            'cancel_reason' => null,
+            'notes' => array_key_exists('notes', $data) && $data['notes'] !== null ? trim($data['notes']) : $appointment->notes,
+        ]);
+
+        return response()->json([
+            'message' => __('Visit rescheduled — New Token #:token.', ['token' => $appointment->token_no]),
+            'data' => $appointment->fresh(['patient:id,uhid,name,phone,gender,age', 'doctor:id,name,specialization,reg_no', 'department:id,name']),
         ]);
     }
 
@@ -181,6 +231,10 @@ class HmsOpdController extends Controller
         $businessId = $request->user()->business_id;
         $search = trim((string) $request->input('search', ''));
         $status = $request->input('status');
+        $doctorId = $request->input('doctor_id');
+        if (! $doctorId && $request->input('scope') !== 'all' && $request->user()->hms_doctor_id) {
+            $doctorId = $request->user()->hms_doctor_id;
+        }
         $perPage = min(max((int) $request->input('per_page', 15), 1), 100);
 
         $rows = HmsPrescription::with([
@@ -191,6 +245,7 @@ class HmsOpdController extends Controller
             'dispensedSale:id,invoiceNumber,totalAmount',
         ])
             ->where('business_id', $businessId)
+            ->when($doctorId, fn ($q) => $q->where('doctor_id', (int) $doctorId))
             ->when($status, fn ($q) => $q->where('status', $status))
             ->when($search !== '', function ($q) use ($search) {
                 $q->where(function ($sub) use ($search) {

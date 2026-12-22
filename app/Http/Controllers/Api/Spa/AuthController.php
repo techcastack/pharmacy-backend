@@ -375,16 +375,32 @@ class AuthController extends Controller
             }
         }
 
+        $isAdmin = in_array($user->role, self::ADMIN_ROLES, true);
+        $branches = !$isAdmin && $user->business_id
+            ? $user->businesses()
+                ->orderBy('businesses.companyName')
+                ->get(['businesses.id', 'businesses.companyName', 'businesses.app_mode'])
+                ->map(fn ($b) => [
+                    'id' => $b->id,
+                    'companyName' => $b->companyName,
+                    'app_mode' => $b->app_mode ?? 'pharmacy',
+                ])
+                ->values()
+                ->all()
+            : [];
+
         return [
             'id' => $user->id,
             'name' => $user->name,
             'email' => $user->email,
             'phone' => $user->phone,
             'role' => $user->role,
-            'is_admin' => in_array($user->role, self::ADMIN_ROLES, true),
+            'is_admin' => $isAdmin,
             'image' => $user->image,
             'lang' => $user->lang ?? 'en',
             'business_id' => $user->business_id,
+            'hms_doctor_id' => $user->hms_doctor_id,
+            'staff_preset' => $user->staff_preset,
             'business' => $user->business ? [
                 'id' => $user->business->id,
                 'companyName' => $user->business->companyName,
@@ -393,6 +409,8 @@ class AuthController extends Controller
                 'enabled_modules' => $user->business->enabled_modules ?? null,
                 'dl_number' => $user->business->dl_number ?? null,
             ] : null,
+            'branches_count' => count($branches),
+            'branches' => $branches,
             'visibility' => $user->visibility,
             'permissions' => $permissions,
         ];
