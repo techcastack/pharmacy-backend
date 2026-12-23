@@ -53,7 +53,7 @@ class PlanController extends Controller
             'subscriptionPrice' => $validated['subscriptionPrice'],
             'offerPrice' => $validated['offerPrice'] ?? null,
             'status' => ($validated['status'] ?? true) ? 1 : 0,
-            'features' => $validated['features'] ?? [],
+            'features' => $this->normalizeFeatures($validated['features'] ?? []),
         ]);
 
         return response()->json([
@@ -79,13 +79,46 @@ class PlanController extends Controller
             'subscriptionPrice' => $validated['subscriptionPrice'],
             'offerPrice' => $validated['offerPrice'] ?? null,
             'status' => ($validated['status'] ?? true) ? 1 : 0,
-            'features' => $validated['features'] ?? $plan->features,
+            'features' => array_key_exists('features', $validated)
+                ? $this->normalizeFeatures($validated['features'] ?? [])
+                : $plan->features,
         ]);
 
         return response()->json([
             'message' => __('Plan updated successfully.'),
             'data' => $plan->fresh(),
         ]);
+    }
+
+    private function normalizeFeatures(array $raw): array
+    {
+        $normalized = [];
+        $index = 0;
+
+        foreach ($raw as $entry) {
+            $label = '';
+            $enabled = false;
+
+            if (is_array($entry) && array_key_exists('label', $entry)) {
+                $label = trim((string) ($entry['label'] ?? ''));
+                $enabled = (bool) ($entry['enabled'] ?? false);
+            } elseif (is_array($entry) && isset($entry[0])) {
+                $label = trim((string) $entry[0]);
+                $enabled = isset($entry[1]) && (string) $entry[1] === '1';
+            } elseif (is_string($entry)) {
+                $label = trim($entry);
+                $enabled = true;
+            }
+
+            if ($label === '') {
+                continue;
+            }
+
+            $normalized['features_' . $index] = $enabled ? [$label, '1'] : [$label, '0'];
+            $index++;
+        }
+
+        return $normalized;
     }
 
     public function toggleStatus(Request $request, Plan $plan): JsonResponse
