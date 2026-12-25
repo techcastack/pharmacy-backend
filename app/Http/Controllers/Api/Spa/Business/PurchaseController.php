@@ -21,6 +21,7 @@ use App\Services\WhatsAppService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -714,21 +715,31 @@ class PurchaseController extends Controller
                 'status' => 'Pending',
             ]);
 
+            $productIds = collect($data['items'])->pluck('product_id')->unique()->values()->all();
+            $productsMap = Product::where('business_id', $businessId)
+                ->whereIn('id', $productIds)
+                ->get(['id', 'productName', 'productCode'])
+                ->keyBy('id');
+
+            $rowsToInsert = [];
             foreach ($data['items'] as $item) {
-                $prod = Product::where('business_id', $businessId)->find($item['product_id']);
+                $prod = $productsMap->get($item['product_id']);
                 $pName = $prod?->productName ?? ($item['product_name'] ?? 'Product');
                 $qty = (int) $item['qty'];
-                PurchaseRequestItem::create([
+                $rowsToInsert[] = [
                     'purchase_request_id' => $pr->id,
                     'product_id' => $item['product_id'],
                     'product_name' => $pName,
                     'qty' => $qty,
-                ]);
+                ];
                 $mailItems[] = [
                     'product_name' => $pName,
                     'product_code' => $prod?->productCode ?? null,
                     'qty' => $qty,
                 ];
+            }
+            if (! empty($rowsToInsert)) {
+                PurchaseRequestItem::insert($rowsToInsert);
             }
 
             return $pr;
@@ -751,11 +762,13 @@ class PurchaseController extends Controller
 
         if ($supplier && ! empty($supplier->email)) {
             try {
-                $mailer = Mail::to($supplier->email);
-                if ($validCc) {
-                    $mailer->cc($storeEmail);
-                }
-                $mailer->send(new PurchaseRequestMail($pr, $business, $supplier, $mailItems, $storeEmail ?: null));
+                $this->sendPurchaseRequestEmail(
+                    $pr,
+                    $business,
+                    $supplier,
+                    $mailItems,
+                    $validCc ? $storeEmail : null,
+                );
                 $mailSent = true;
                 $message = $validCc
                     ? __('Purchase request :no created & emailed to :email (CC: :cc).', [
@@ -831,14 +844,24 @@ class PurchaseController extends Controller
             ]);
 
             $purchaseRequest->items()->delete();
+            $productIds = collect($data['items'])->pluck('product_id')->unique()->values()->all();
+            $productsMap = Product::where('business_id', $businessId)
+                ->whereIn('id', $productIds)
+                ->get(['id', 'productName'])
+                ->keyBy('id');
+
+            $rowsToInsert = [];
             foreach ($data['items'] as $item) {
-                $prod = Product::where('business_id', $businessId)->find($item['product_id']);
-                PurchaseRequestItem::create([
+                $prod = $productsMap->get($item['product_id']);
+                $rowsToInsert[] = [
                     'purchase_request_id' => $purchaseRequest->id,
                     'product_id' => $item['product_id'],
                     'product_name' => $prod?->productName ?? ($item['product_name'] ?? 'Product'),
                     'qty' => (int) $item['qty'],
-                ]);
+                ];
+            }
+            if (! empty($rowsToInsert)) {
+                PurchaseRequestItem::insert($rowsToInsert);
             }
 
             return response()->json([
@@ -1019,5 +1042,97 @@ class PurchaseController extends Controller
             ]),
             'data' => $result['purchase']->load(['party:id,name', 'details.product:id,productName']),
         ], 201);
+    }
+
+    /**
+     * Send purchase request email fast via ZeptoMail HTTPS REST API (reusing existing
+     * MAIL_PASSWORD token) with automatic fallback to Laravel SMTP mailer.
+     */
+    private function sendPurchaseRequestEmail(
+        PurchaseRequest $pr,
+        ?Business $business,
+        Party $supplier,
+        array $mailItems,
+        ?string $ccEmail = null,
+    ): void {
+        $mailable = new PurchaseRequestMail($pr, $business, $supplier, $mailItems, $ccEmail);
+
+        $mailHost = strtolower((string) config('mail.mailers.smtp.host', ''));
+        $apiToken = trim((string) config('mail.mailers.smtp.password', ''));
+
+        if (str_contains($mailHost, 'zeptomail') && $apiToken !== '') {
+            $apiHost = str_replace('smtp.', 'api.', $mailHost);
+            $endpoint = "https://{$apiHost}/v1.1/email";
+            $storeName = $business?->companyName ?: config('mail.from.name', config('app.name', 'Store'));
+            $fromAddress = (string) config('mail.from.address', 'noreply@castack.in');
+            $senderAddress = (string) config('mail.sender.address', '');
+            $senderName = (string) config('mail.sender.name', $storeName);
+
+            $payload = [
+                'from' => [
+                    'address' => $fromAddress,
+                    'name' => $storeName,
+                ],
+                'to' => [
+                    [
+                        'email_address' => [
+                            'address' => $supplier->email,
+                            'name' => $supplier->name ?? 'Supplier',
+                        ],
+                    ],
+                ],
+                'subject' => "Purchase Request {$pr->request_no} - {$storeName}",
+                'htmlbody' => $mailable->render(),
+            ];
+
+            if ($ccEmail) {
+                $payload['cc'] = [
+                    [
+                        'email_address' => [
+                            'address' => $ccEmail,
+                            'name' => $storeName,
+                        ],
+                    ],
+                ];
+            }
+
+            if ($senderAddress !== '') {
+                $payload['reply_to'] = [
+                    [
+                        'address' => $senderAddress,
+                        'name' => $senderName,
+                    ],
+                ];
+            }
+
+            try {
+                $response = Http::timeout(6)
+                    ->acceptJson()
+                    ->withHeaders([
+                        'Authorization' => 'Zoho-enczapikey ' . $apiToken,
+                    ])
+                    ->post($endpoint, $payload);
+
+                if ($response->successful()) {
+                    return;
+                }
+
+                Log::warning('ZeptoMail HTTP API returned non-2xx; falling back to SMTP', [
+                    'status' => $response->status(),
+                    'body' => $response->body(),
+                ]);
+            } catch (\Throwable $e) {
+                Log::warning('ZeptoMail HTTP API failed; falling back to SMTP', [
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        // Standard SMTP fallback
+        $mailer = Mail::to($supplier->email);
+        if ($ccEmail) {
+            $mailer->cc($ccEmail);
+        }
+        $mailer->send($mailable);
     }
 }
