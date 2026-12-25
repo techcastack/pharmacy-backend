@@ -28,9 +28,16 @@ class StripeGateway
                 ],
             ],
             'mode' => 'payment',
-            'success_url' => route('payment.success'),
+            'metadata' => [
+                'business_id' => (string) ($array['business_id'] ?? ''),
+                'plan_id' => (string) ($array['plan_id'] ?? ''),
+                'gateway_id' => (string) ($array['gateway_id'] ?? ''),
+            ],
+            'success_url' => route('payment.success') . '?session_id={CHECKOUT_SESSION_ID}',
             'cancel_url'  => route('payment.failed'),
         ]);
+
+        session()->put('stripe_checkout_session_id', $session->id);
 
         return redirect()->away($session->url);
     }

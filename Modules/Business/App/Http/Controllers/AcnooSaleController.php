@@ -338,7 +338,7 @@ class AcnooSaleController extends Controller
                 if ($party) {
                     $party->update(['due' => $party->due + $dueAmount]);
 
-                    if ($party->phone && env('MESSAGE_ENABLED')) {
+                    if ($party->phone && config('app.message_enabled')) {
                         sendMessage($party->phone, saleMessage($sale, $party, $business->companyName));
                     }
                 }
@@ -606,7 +606,7 @@ class AcnooSaleController extends Controller
                     ]);
                 }
 
-                if ($party->phone && env('MESSAGE_ENABLED')) {
+                if ($party->phone && config('app.message_enabled')) {
                     sendMessage($party->phone, saleMessage($sale, $party, $business->companyName));
                 }
             }

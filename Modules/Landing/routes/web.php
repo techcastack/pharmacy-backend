@@ -14,21 +14,25 @@ Route::resource('blogs', Web\BlogController::class)->only('index', 'show', 'stor
 Route::get('/plans', [Web\PlanController::class, 'index'])->name('plan.index');
 Route::get('/filter-blogs-by-tag', [Web\BlogController::class, 'filterBlogsByTag'])->name('frontend.tag.filter');
 
-Route::get('/cache-clear', function () {
-    Artisan::call('cache:clear');
-    return back()->with('success', __('Cache has been cleared.'));
-});
+Route::middleware(['auth', 'admin'])->group(function () {
+    Route::get('/cache-clear', function () {
+        Artisan::call('cache:clear');
+        return back()->with('success', __('Cache has been cleared.'));
+    })->name('landing.cache-clear');
 
-Route::get('/publish', function () {
-    Artisan::call('cache:clear');
-    Artisan::call('module:migrate Landing');
-    Artisan::call('module:seed Landing');
-    Artisan::call('module:publish Landing');
-    return 'success';
-});
+    Route::get('/publish', function () {
+        abort_if(app()->isProduction(), 403, 'Disabled in production.');
+        Artisan::call('cache:clear');
+        Artisan::call('module:migrate Landing');
+        Artisan::call('module:seed Landing');
+        Artisan::call('module:publish Landing');
+        return 'success';
+    })->name('landing.publish');
 
-Route::get('/reset', function () {
-    Artisan::call('cache:clear');
-    Artisan::call('migrate:fresh --seed');
-    return back()->with('success', __('Restart.'));
+    Route::get('/reset', function () {
+        abort_if(app()->isProduction(), 403, 'Database reset is permanently disabled in production.');
+        Artisan::call('cache:clear');
+        Artisan::call('migrate:fresh --seed');
+        return back()->with('success', __('Restart.'));
+    })->name('landing.reset');
 });

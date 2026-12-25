@@ -12,6 +12,7 @@ use App\Models\HmsPrescriptionItem;
 use App\Models\Product;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
 
 class HmsOpdController extends Controller
@@ -95,8 +96,8 @@ class HmsOpdController extends Controller
     {
         $businessId = $request->user()->business_id;
         $data = $request->validate([
-            'patient_id' => ['required', 'exists:hms_patients,id'],
-            'doctor_id' => ['required', 'exists:hms_doctors,id'],
+            'patient_id' => ['required', Rule::exists('hms_patients', 'id')->where('business_id', $businessId)],
+            'doctor_id' => ['required', Rule::exists('hms_doctors', 'id')->where('business_id', $businessId)],
             'appointment_date' => ['nullable', 'date'],
             'visit_type' => ['nullable', 'in:new,follow_up,emergency'],
             'consultation_fee' => ['nullable', 'numeric', 'min:0'],
@@ -162,7 +163,7 @@ class HmsOpdController extends Controller
 
         $data = $request->validate([
             'appointment_date' => ['required', 'date'],
-            'doctor_id' => ['required', 'exists:hms_doctors,id'],
+            'doctor_id' => ['required', Rule::exists('hms_doctors', 'id')->where('business_id', $businessId)],
             'notes' => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -273,9 +274,9 @@ class HmsOpdController extends Controller
     {
         $businessId = $request->user()->business_id;
         $data = $request->validate([
-            'appointment_id' => ['nullable', 'exists:hms_appointments,id'],
-            'patient_id' => ['required', 'exists:hms_patients,id'],
-            'doctor_id' => ['required', 'exists:hms_doctors,id'],
+            'appointment_id' => ['nullable', Rule::exists('hms_appointments', 'id')->where('business_id', $businessId)],
+            'patient_id' => ['required', Rule::exists('hms_patients', 'id')->where('business_id', $businessId)],
+            'doctor_id' => ['required', Rule::exists('hms_doctors', 'id')->where('business_id', $businessId)],
             'diagnosis' => ['nullable', 'string', 'max:255'],
             'advice' => ['nullable', 'string', 'max:2000'],
             'follow_up_date' => ['nullable', 'date'],

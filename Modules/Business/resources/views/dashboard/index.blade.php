@@ -14,7 +14,7 @@
             );
         @endphp
 
-        @if (env('DEMO_MODE') && auth()->user()->email == 'shopowner@acnoo.com')
+        @if (config('app.demo_mode') && auth()->user()->email == 'shopowner@acnoo.com')
         <div id="demoAlert" class="custom-alert">
             <span><b class="text-white">Note:</b> This is a demo account — data resets every hour for this account only. Some of module are disabled in this account, to get full access please please create your own account.</span>
             <button type="button" class="btn-close" aria-label="Close"></button>

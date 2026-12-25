@@ -17,6 +17,7 @@ use App\Models\HmsWardIndent;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class HmsDashboardController extends Controller
 {
@@ -165,9 +166,10 @@ class HmsDashboardController extends Controller
 
     public function storeHousekeeping(Request $request): JsonResponse
     {
+        $businessId = $request->user()->business_id;
         $data = $request->validate([
-            'ward_id' => ['nullable', 'exists:hms_wards,id'],
-            'bed_id' => ['nullable', 'exists:hms_beds,id'],
+            'ward_id' => ['nullable', Rule::exists('hms_wards', 'id')->where('business_id', $businessId)],
+            'bed_id' => ['nullable', Rule::exists('hms_beds', 'id')->where('business_id', $businessId)],
             'area_name' => ['required', 'string', 'max:120'],
             'task_type' => ['required', 'in:cleaning,sanitization,linen,waste,maintenance'],
             'priority' => ['nullable', 'in:routine,urgent'],

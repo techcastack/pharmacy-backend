@@ -27,8 +27,8 @@ class RegistrationMail extends Mailable
      */
     public function envelope(): Envelope
     {
-        $fromAddress = env('MAIL_FROM_ADDRESS', 'default@example.com');
-        $fromName = env('MAIL_FROM_NAME', 'Default Name');
+        $fromAddress = (string) config('mail.from.address', 'noreply@castack.in');
+        $fromName = (string) config('mail.from.name', config('app.name', 'App'));
 
         return new Envelope(
             from: new Address($fromAddress, $fromName),

@@ -8,6 +8,7 @@ use App\Models\HmsDoctor;
 use App\Models\HmsPatient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class HmsCoreController extends Controller
 {
@@ -133,7 +134,7 @@ class HmsCoreController extends Controller
     {
         $businessId = $request->user()->business_id;
         $data = $request->validate([
-            'department_id' => ['nullable', 'exists:hms_departments,id'],
+            'department_id' => ['nullable', Rule::exists('hms_departments', 'id')->where('business_id', $businessId)],
             'name' => ['required', 'string', 'max:120'],
             'qualification' => ['nullable', 'string', 'max:120'],
             'specialization' => ['nullable', 'string', 'max:120'],
@@ -177,7 +178,7 @@ class HmsCoreController extends Controller
         abort_if($doctor->business_id !== $businessId, 403);
 
         $data = $request->validate([
-            'department_id' => ['nullable', 'exists:hms_departments,id'],
+            'department_id' => ['nullable', Rule::exists('hms_departments', 'id')->where('business_id', $businessId)],
             'name' => ['required', 'string', 'max:120'],
             'qualification' => ['nullable', 'string', 'max:120'],
             'specialization' => ['nullable', 'string', 'max:120'],

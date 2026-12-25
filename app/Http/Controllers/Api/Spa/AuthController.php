@@ -330,7 +330,7 @@ class AuthController extends Controller
     private function issueOtp(User $user, string $mailableClass, ?string $name = null): array
     {
         $code = random_int(100000, 999999);
-        $visibilityMinutes = (int) env('OTP_VISIBILITY_TIME', 3);
+        $visibilityMinutes = (int) config('app.otp_visibility_time', 3);
         $expire = now()->addMinutes($visibilityMinutes);
 
         $user->update([
@@ -350,11 +350,11 @@ class AuthController extends Controller
 
     private function sendMail(string $recipient, object $mailable): void
     {
-        if (!env('MAIL_USERNAME')) {
+        if (!config('mail.mailers.smtp.username')) {
             throw new \RuntimeException(__('Mail service is not configured. Please contact your administrator.'));
         }
 
-        if (env('QUEUE_MAIL')) {
+        if (config('app.queue_mail')) {
             Mail::to($recipient)->queue($mailable);
         } else {
             Mail::to($recipient)->send($mailable);

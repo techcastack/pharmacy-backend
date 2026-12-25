@@ -11,6 +11,7 @@ use App\Models\HmsPatient;
 use App\Models\HmsWard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
 
 class HmsIpdController extends Controller
@@ -106,7 +107,7 @@ class HmsIpdController extends Controller
     {
         $businessId = $request->user()->business_id;
         $data = $request->validate([
-            'ward_id' => ['required', 'exists:hms_wards,id'],
+            'ward_id' => ['required', Rule::exists('hms_wards', 'id')->where('business_id', $businessId)],
             'bed_no' => ['required', 'string', 'max:30'],
         ]);
 
@@ -172,9 +173,9 @@ class HmsIpdController extends Controller
     {
         $businessId = $request->user()->business_id;
         $data = $request->validate([
-            'patient_id' => ['required', 'exists:hms_patients,id'],
-            'doctor_id' => ['required', 'exists:hms_doctors,id'],
-            'bed_id' => ['required', 'exists:hms_beds,id'],
+            'patient_id' => ['required', Rule::exists('hms_patients', 'id')->where('business_id', $businessId)],
+            'doctor_id' => ['required', Rule::exists('hms_doctors', 'id')->where('business_id', $businessId)],
+            'bed_id' => ['required', Rule::exists('hms_beds', 'id')->where('business_id', $businessId)],
             'admission_reason' => ['nullable', 'string', 'max:255'],
             'diagnosis' => ['nullable', 'string', 'max:255'],
             'advance_amount' => ['nullable', 'numeric', 'min:0'],
@@ -262,7 +263,7 @@ class HmsIpdController extends Controller
         }
 
         $data = $request->validate([
-            'new_bed_id' => ['required', 'exists:hms_beds,id'],
+            'new_bed_id' => ['required', Rule::exists('hms_beds', 'id')->where('business_id', $businessId)],
             'reason' => ['nullable', 'string', 'max:255'],
         ]);
 

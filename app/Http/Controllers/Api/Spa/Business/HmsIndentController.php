@@ -14,6 +14,7 @@ use App\Models\SaleDetails;
 use App\Models\Stock;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
 
 class HmsIndentController extends Controller
@@ -100,12 +101,12 @@ class HmsIndentController extends Controller
     {
         $businessId = $request->user()->business_id;
         $data = $request->validate([
-            'admission_id' => ['nullable', 'exists:hms_ipd_admissions,id'],
-            'ward_id' => ['nullable', 'exists:hms_wards,id'],
+            'admission_id' => ['nullable', Rule::exists('hms_ipd_admissions', 'id')->where('business_id', $businessId)],
+            'ward_id' => ['nullable', Rule::exists('hms_wards', 'id')->where('business_id', $businessId)],
             'priority' => ['nullable', 'in:routine,urgent,stat'],
             'notes' => ['nullable', 'string', 'max:255'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', 'exists:products,id'],
+            'items.*.product_id' => ['required', Rule::exists('products', 'id')->where('business_id', $businessId)],
             'items.*.qty' => ['required', 'numeric', 'min:0.01'],
         ]);
 

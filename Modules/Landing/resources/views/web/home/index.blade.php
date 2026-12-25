@@ -1,7 +1,7 @@
 @extends('landing::layouts.web.master')
 
 @section('title')
-    {{ __(env('APP_NAME')) }}
+    {{ __(config('app.name')) }}
 @endsection
 
 @section('main_content')

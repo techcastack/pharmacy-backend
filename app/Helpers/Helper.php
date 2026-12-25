@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Notification;
 
 function cache_remember(string $key, callable $callback, int $ttl = 1800): mixed {
-    return cache()->remember($key, env('CACHE_LIFETIME', $ttl), $callback);
+    return cache()->remember($key, (int) config('app.cache_lifetime', $ttl), $callback);
 }
 
 function get_option($key) {
