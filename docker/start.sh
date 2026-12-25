@@ -16,7 +16,9 @@ if [ -n "${DB_HOST}" ]; then
   php artisan migrate --force || echo "Warning: migrate failed or skipped"
 fi
 
-# Cache config for fast boot
+# Cache config, routes (933 routes!), and events for fast production boot
 php artisan config:cache || true
+php artisan route:cache || true
+php artisan event:cache || true
 
 exec apache2-foreground

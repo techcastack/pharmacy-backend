@@ -227,9 +227,13 @@ class SettingsController extends Controller
             ->take(25)
             ->get();
 
+        $unreadCount = $notifications->count() < 25
+            ? $notifications->whereNull('read_at')->count()
+            : $request->user()->unreadNotifications()->count();
+
         return response()->json([
             'data' => $notifications,
-            'unread_count' => $request->user()->unreadNotifications()->count(),
+            'unread_count' => $unreadCount,
         ]);
     }
 
