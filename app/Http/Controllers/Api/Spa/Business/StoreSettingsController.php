@@ -243,6 +243,7 @@ class StoreSettingsController extends Controller
             'email' => ['nullable', 'email', 'max:255'],
             'sale_rounding_option' => ['nullable', 'string', 'max:50'],
             'invoice_note' => ['nullable', 'string', 'max:500'],
+            'invoice_logo' => ['nullable', 'string', 'max:2000000'],
         ]);
 
         $business->update([
@@ -275,11 +276,21 @@ class StoreSettingsController extends Controller
             'invoice_note' => $validated['invoice_note'] ?? ($existingVal['invoice_note'] ?? ''),
         ]);
 
+        if (array_key_exists('invoice_logo', $validated)) {
+            $logo = trim((string) ($validated['invoice_logo'] ?? ''));
+            if ($logo === '') {
+                $newVal['invoice_logo'] = '';
+            } elseif (preg_match('/^data:image\/(png|jpeg|jpg|webp);base64,/i', $logo) || str_starts_with($logo, 'http://') || str_starts_with($logo, 'https://')) {
+                $newVal['invoice_logo'] = $logo;
+            }
+        }
+
         if ($bizOpt) {
             $bizOpt->update(['value' => $newVal]);
         } else {
             Option::create(['key' => 'business-settings', 'value' => $newVal]);
         }
+        Cache::forget("business_setting_{$business->id}");
 
         return response()->json([
             'message' => __('Store settings updated.'),
