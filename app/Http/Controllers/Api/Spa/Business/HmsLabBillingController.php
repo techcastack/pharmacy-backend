@@ -14,6 +14,7 @@ use App\Models\Sale;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
 
 class HmsLabBillingController extends Controller
@@ -124,10 +125,10 @@ class HmsLabBillingController extends Controller
     {
         $businessId = $request->user()->business_id;
         $data = $request->validate([
-            'patient_id' => ['required', 'exists:hms_patients,id'],
-            'doctor_id' => ['nullable', 'exists:hms_doctors,id'],
-            'admission_id' => ['nullable', 'exists:hms_ipd_admissions,id'],
-            'test_id' => ['required', 'exists:hms_lab_tests,id'],
+            'patient_id' => ['required', Rule::exists('hms_patients', 'id')->where('business_id', $businessId)],
+            'doctor_id' => ['nullable', Rule::exists('hms_doctors', 'id')->where('business_id', $businessId)],
+            'admission_id' => ['nullable', Rule::exists('hms_ipd_admissions', 'id')->where('business_id', $businessId)],
+            'test_id' => ['required', Rule::exists('hms_lab_tests', 'id')->where('business_id', $businessId)],
         ]);
 
         HmsPatient::where('business_id', $businessId)->findOrFail($data['patient_id']);
@@ -293,7 +294,7 @@ class HmsLabBillingController extends Controller
     {
         $businessId = $request->user()->business_id;
         $data = $request->validate([
-            'admission_id' => ['required', 'exists:hms_ipd_admissions,id'],
+            'admission_id' => ['required', Rule::exists('hms_ipd_admissions', 'id')->where('business_id', $businessId)],
             'room_days' => ['required', 'integer', 'min:1'],
             'room_charges' => ['required', 'numeric', 'min:0'],
             'pharmacy_charges' => ['required', 'numeric', 'min:0'],

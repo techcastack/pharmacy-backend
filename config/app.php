@@ -58,6 +58,12 @@ return [
 
     'asset_url' => env('ASSET_URL'),
 
+    'cache_lifetime' => (int) env('CACHE_LIFETIME', 1800),
+    'otp_visibility_time' => (int) env('OTP_VISIBILITY_TIME', 3),
+    'queue_mail' => filter_var(env('QUEUE_MAIL', false), FILTER_VALIDATE_BOOLEAN),
+    'demo_mode' => filter_var(env('DEMO_MODE', false), FILTER_VALIDATE_BOOLEAN),
+    'message_enabled' => filter_var(env('MESSAGE_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

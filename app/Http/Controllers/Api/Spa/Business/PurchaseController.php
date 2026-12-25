@@ -21,6 +21,7 @@ use App\Services\WhatsAppService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -159,10 +160,10 @@ class PurchaseController extends Controller
         $businessId = $request->user()->business_id;
 
         $validated = $request->validate([
-            'party_id' => ['required', 'exists:parties,id'],
+            'party_id' => ['required', Rule::exists('parties', 'id')->where('business_id', $businessId)],
             'purchase_request_id' => ['nullable', 'integer'],
-            'payment_type_id' => ['required', 'exists:payment_types,id'],
-            'tax_id' => ['nullable', 'exists:taxes,id'],
+            'payment_type_id' => ['required', Rule::exists('payment_types', 'id')->where('business_id', $businessId)],
+            'tax_id' => ['nullable', Rule::exists('taxes', 'id')->where('business_id', $businessId)],
             'tax_rate' => ['nullable', 'numeric', 'min:0'],
             'discountAmount' => ['nullable', 'numeric', 'min:0'],
             'discount_type' => ['nullable', 'in:flat,percent'],
@@ -170,7 +171,7 @@ class PurchaseController extends Controller
             'receive_amount' => ['nullable', 'numeric', 'min:0'],
             'purchaseDate' => ['nullable', 'date'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', 'exists:products,id'],
+            'items.*.product_id' => ['required', Rule::exists('products', 'id')->where('business_id', $businessId)],
             'items.*.batch_no' => ['required', 'string', 'max:100'],
             'items.*.qty' => ['required', 'numeric', 'min:0.01'],
             'items.*.free_qty' => ['nullable', 'numeric', 'min:0'],
@@ -194,7 +195,7 @@ class PurchaseController extends Controller
                 $lineGross = $unitPrice * $qty;
                 return round($lineGross * (1.0 - $schemeDisc / 100.0), 2);
             });
-            $tax = !empty($validated['tax_id']) ? Tax::find($validated['tax_id']) : null;
+            $tax = !empty($validated['tax_id']) ? Tax::where('business_id', $businessId)->find($validated['tax_id']) : null;
             $effectiveTaxRate = isset($validated['tax_rate']) ? (float) $validated['tax_rate'] : (float) ($tax?->rate ?? 0);
             $invoiceTaxAmount = ($subtotal * $effectiveTaxRate) / 100;
 
@@ -223,7 +224,7 @@ class PurchaseController extends Controller
             $paidAmount = $receiveAmount - $changeAmount;
 
             if ($dueAmount > 0) {
-                $party = Party::findOrFail($validated['party_id']);
+                $party = Party::where('business_id', $businessId)->findOrFail($validated['party_id']);
                 $party->update(['due' => $party->due + $dueAmount]);
             }
 
@@ -542,7 +543,7 @@ class PurchaseController extends Controller
     {
         $businessId = $request->user()->business_id;
         $validated = $request->validate([
-            'purchase_id' => ['required', 'exists:purchases,id'],
+            'purchase_id' => ['required', Rule::exists('purchases', 'id')->where('business_id', $businessId)],
             'credit_note_no' => ['nullable', 'string', 'max:60'],
             'credit_note_date' => ['nullable', 'date'],
             'settlement_note' => ['nullable', 'string', 'max:255'],
@@ -595,7 +596,7 @@ class PurchaseController extends Controller
             $pr->update(['credit_note_amount' => round($totalReturnAmount, 2)]);
 
             if ($purchase->party_id) {
-                $party = Party::find($purchase->party_id);
+                $party = Party::where('business_id', $businessId)->find($purchase->party_id);
                 if ($party) {
                     $party->update(['due' => max(0, $party->due - $totalReturnAmount)]);
                 }
@@ -899,13 +900,13 @@ class PurchaseController extends Controller
 
     public function importCsv(Request $request): JsonResponse
     {
+        $businessId = $request->user()->business_id;
         $request->validate([
-            'party_id' => ['required', 'exists:parties,id'],
-            'payment_type_id' => ['nullable', 'exists:payment_types,id'],
+            'party_id' => ['required', Rule::exists('parties', 'id')->where('business_id', $businessId)],
+            'payment_type_id' => ['nullable', Rule::exists('payment_types', 'id')->where('business_id', $businessId)],
             'file' => ['required', 'file', 'mimes:csv,txt,xlsx,xls', 'max:5120'],
         ]);
 
-        $businessId = $request->user()->business_id;
         Party::where('business_id', $businessId)->findOrFail((int) $request->input('party_id'));
 
         $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($request->file('file')->getRealPath());

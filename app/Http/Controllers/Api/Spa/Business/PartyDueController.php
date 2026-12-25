@@ -160,9 +160,9 @@ class PartyDueController extends Controller
         $businessId = $request->user()->business_id;
 
         $validated = $request->validate([
-            'party_id' => ['nullable', 'exists:parties,id'],
+            'party_id' => ['nullable', Rule::exists('parties', 'id')->where('business_id', $businessId)],
             'invoiceNumber' => ['nullable', 'string'],
-            'payment_type_id' => ['required', 'exists:payment_types,id'],
+            'payment_type_id' => ['required', Rule::exists('payment_types', 'id')->where('business_id', $businessId)],
             'payDueAmount' => ['required', 'numeric', 'min:0.01'],
             'paymentDate' => ['nullable', 'date'],
         ]);

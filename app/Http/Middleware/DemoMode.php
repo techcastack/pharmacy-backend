@@ -17,10 +17,13 @@ class DemoMode
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (env('DEMO_MODE', false)) {
+        if (config('app.demo_mode', false)) {
             $disabledRoutes = [
                 'admin.users.delete-all',
                 'admin.system-settings.store',
+                'landing.reset',
+                'landing.publish',
+                'landing.cache-clear',
             ];
 
             $except_role = ['superadmin', 'admin', 'user'];

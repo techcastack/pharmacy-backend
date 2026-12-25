@@ -19,6 +19,7 @@ use App\Models\Tax;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class PosSaleController extends Controller
 {
@@ -132,12 +133,12 @@ class PosSaleController extends Controller
         $businessId = $request->user()->business_id;
 
         $validated = $request->validate([
-            'party_id' => ['nullable', 'exists:parties,id'],
+            'party_id' => ['nullable', Rule::exists('parties', 'id')->where('business_id', $businessId)],
             'patient_id' => ['nullable', 'integer'],
             'doctor_id' => ['nullable', 'integer'],
             'prescription_id' => ['nullable', 'integer'],
-            'payment_type_id' => ['required', 'exists:payment_types,id'],
-            'tax_id' => ['nullable', 'exists:taxes,id'],
+            'payment_type_id' => ['required', Rule::exists('payment_types', 'id')->where('business_id', $businessId)],
+            'tax_id' => ['nullable', Rule::exists('taxes', 'id')->where('business_id', $businessId)],
             'tax_rate' => ['nullable', 'numeric', 'min:0'],
             'tax_type' => ['nullable', 'in:cgst_sgst,igst'],
             'discountAmount' => ['nullable', 'numeric', 'min:0'],
@@ -151,8 +152,8 @@ class PosSaleController extends Controller
             'rx_patient_name' => ['nullable', 'string', 'max:120'],
             'rx_patient_age_gender' => ['nullable', 'string', 'max:40'],
             'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', 'exists:products,id'],
-            'items.*.stock_id' => ['required', 'exists:stocks,id'],
+            'items.*.product_id' => ['required', Rule::exists('products', 'id')->where('business_id', $businessId)],
+            'items.*.stock_id' => ['required', Rule::exists('stocks', 'id')->where('business_id', $businessId)],
             'items.*.qty' => ['required', 'numeric', 'min:0.01'],
             'items.*.price' => ['required', 'numeric', 'min:0'],
             'items.*.gst_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
@@ -162,7 +163,7 @@ class PosSaleController extends Controller
         ]);
 
         return DB::transaction(function () use ($businessId, $validated, $request) {
-            $tax = !empty($validated['tax_id']) ? Tax::find($validated['tax_id']) : null;
+            $tax = !empty($validated['tax_id']) ? Tax::where('business_id', $businessId)->find($validated['tax_id']) : null;
             $legacyBillTaxRate = isset($validated['tax_rate']) ? (float) $validated['tax_rate'] : (float) ($tax?->rate ?? 0);
             $taxType = $validated['tax_type'] ?? 'cgst_sgst';
             $hasItemGst = collect($validated['items'])->contains(fn ($i) => array_key_exists('gst_rate', $i) && $i['gst_rate'] !== null);
@@ -259,7 +260,7 @@ class PosSaleController extends Controller
             ]);
 
             if ($dueAmount > 0 && !empty($validated['party_id'])) {
-                $party = Party::findOrFail($validated['party_id']);
+                $party = Party::where('business_id', $businessId)->findOrFail($validated['party_id']);
                 $party->update(['due' => $party->due + $dueAmount]);
             }
 
@@ -429,7 +430,7 @@ class PosSaleController extends Controller
     {
         $businessId = $request->user()->business_id;
         $validated = $request->validate([
-            'sale_id' => ['required', 'exists:sales,id'],
+            'sale_id' => ['required', Rule::exists('sales', 'id')->where('business_id', $businessId)],
             'items' => ['required', 'array', 'min:1'],
             'items.*.sale_detail_id' => ['required', 'exists:sale_details,id'],
             'items.*.return_qty' => ['required', 'numeric', 'min:0.01'],

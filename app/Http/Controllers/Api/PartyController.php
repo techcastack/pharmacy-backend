@@ -47,7 +47,7 @@ class PartyController extends Controller
 
     public function show(Party $party)
     {
-        if (env('MESSAGE_ENABLED')) {
+        if (config('app.message_enabled')) {
             if ($party->due) {
                 $business = Business::findOrFail($party->business_id);
                 $response = sendMessage($party->phone, dueMessage($party, $business->companyName));

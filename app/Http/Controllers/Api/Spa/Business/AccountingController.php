@@ -13,6 +13,7 @@ use App\Models\Sale;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class AccountingController extends Controller
 {
@@ -83,8 +84,8 @@ class AccountingController extends Controller
     {
         $businessId = $request->user()->business_id;
         $validated = $request->validate([
-            'income_category_id' => ['required', 'exists:income_categories,id'],
-            'payment_type_id' => ['nullable', 'exists:payment_types,id'],
+            'income_category_id' => ['required', Rule::exists('income_categories', 'id')->where('business_id', $businessId)],
+            'payment_type_id' => ['nullable', Rule::exists('payment_types', 'id')->where('business_id', $businessId)],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'incomeFor' => ['required', 'string', 'max:255'],
             'referenceNo' => ['nullable', 'string', 'max:100'],
@@ -150,8 +151,8 @@ class AccountingController extends Controller
     {
         $businessId = $request->user()->business_id;
         $validated = $request->validate([
-            'expense_category_id' => ['required', 'exists:expense_categories,id'],
-            'payment_type_id' => ['nullable', 'exists:payment_types,id'],
+            'expense_category_id' => ['required', Rule::exists('expense_categories', 'id')->where('business_id', $businessId)],
+            'payment_type_id' => ['nullable', Rule::exists('payment_types', 'id')->where('business_id', $businessId)],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'expanseFor' => ['required', 'string', 'max:255'],
             'referenceNo' => ['nullable', 'string', 'max:100'],

@@ -27,40 +27,48 @@ Route::group([
     Route::get('/payment/thawani', 'Thawani@status');
     Route::get('/payment/instamojo', 'Instamojo@status');
     Route::get('/payment/toyyibpay', 'Toyyibpay@status');
-    Route::get('/manual/payment', 'CustomGateway@status')->name('manual.payment');
-    Route::get('payu/payment', 'Payu@view')->name('payu.view');
-    Route::post('/payu/status', 'Payu@status')->name('payu.status');
+    if (class_exists(\App\Library\CustomGateway::class)) {
+        Route::get('/manual/payment', 'CustomGateway@status')->name('manual.payment');
+    }
+    if (class_exists(\App\Library\Payu::class)) {
+        Route::get('payu/payment', 'Payu@view')->name('payu.view');
+        Route::post('/payu/status', 'Payu@status')->name('payu.status');
+    }
     Route::post('/phonepe/status', 'PhonePe@status')->name('phonepe.status');
     Route::post('/paytm/status', 'Paytm@status')->name('paytm.status');
     Route::get('/tap-payment/status', 'TapPayment@status')->name('tap-payment.status');
 });
 // Payment Routes End
 
-Route::get('/cache-clear', function () {
-    Artisan::call('cache:clear');
-    Artisan::call('config:clear');
-    Artisan::call('route:clear');
-    Artisan::call('view:clear');
-    return back()->with('success', __('Cache has been cleared.'));
-});
+Route::middleware(['auth', 'admin'])->group(function () {
+    Route::get('/cache-clear', function () {
+        Artisan::call('cache:clear');
+        Artisan::call('config:clear');
+        Artisan::call('route:clear');
+        Artisan::call('view:clear');
+        return back()->with('success', __('Cache has been cleared.'));
+    });
 
-Route::get('/update', function () {
-    if (file_exists(base_path('storage/installed'))) {
-        touch(base_path('vendor/autoload1.php'));
-    }
+    Route::get('/update', function () {
+        abort_if(app()->isProduction(), 403, 'Disabled in production.');
 
-    Artisan::call('module:publish Landing');
-    Artisan::call('module:migrate Landing');
-    Artisan::call('module:seed Landing');
+        if (file_exists(base_path('storage/installed'))) {
+            touch(base_path('vendor/autoload1.php'));
+        }
 
-    Artisan::call('migrate');
-    Artisan::call('storage:link');
-    Artisan::call('cache:clear');
-    Artisan::call('config:clear');
-    Artisan::call('route:clear');
-    Artisan::call('view:clear');
+        Artisan::call('module:publish Landing');
+        Artisan::call('module:migrate Landing');
+        Artisan::call('module:seed Landing');
 
-    return redirect('/')->with('message', __('System updated successfully.'));
+        Artisan::call('migrate');
+        Artisan::call('storage:link');
+        Artisan::call('cache:clear');
+        Artisan::call('config:clear');
+        Artisan::call('route:clear');
+        Artisan::call('view:clear');
+
+        return redirect('/')->with('message', __('System updated successfully.'));
+    });
 });
 
 require __DIR__.'/auth.php';

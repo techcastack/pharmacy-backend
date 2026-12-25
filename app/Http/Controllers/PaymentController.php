@@ -10,6 +10,8 @@ use App\Helpers\HasUploader;
 use Illuminate\Http\Request;
 use App\Models\PlanSubscribe;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Session;
 
 class PaymentController extends Controller
@@ -43,7 +45,7 @@ class PaymentController extends Controller
 
         if ($gateway->is_manual) {
             $request->validate([
-                'attachment' => 'required|max:2048|file',
+                'attachment' => 'required|file|max:2048|mimes:jpg,jpeg,png,webp,pdf',
             ]);
 
             DB::beginTransaction();
@@ -120,7 +122,7 @@ class PaymentController extends Controller
         return $redirect;
     }
 
-    public function success()
+    public function success(Request $request)
     {
         DB::beginTransaction();
         try {
@@ -128,14 +130,49 @@ class PaymentController extends Controller
             $plan = session('plan');
             $gateway_id = session('gateway_id');
 
-            if (!$plan) {
+            if (!$plan || !$gateway_id) {
                 return redirect(route('order.status', ['status' => 'failed']))->with('error', __('Transaction failed, Please try again.'));
+            }
+
+            $gateway = Gateway::find($gateway_id);
+            if (!$gateway) {
+                return redirect(route('order.status', ['status' => 'failed']))->with('error', __('Payment gateway not found.'));
+            }
+
+            $verified = (bool) session('payment_verified', false);
+
+            // Verify server-to-server for Stripe Checkout sessions
+            if ($gateway->namespace === 'App\Library\StripeGateway') {
+                $expectedSessionId = (string) session('stripe_checkout_session_id', '');
+                $sessionId = (string) $request->query('session_id', '');
+                if ($expectedSessionId === '' || $sessionId === '' || !hash_equals($expectedSessionId, $sessionId)) {
+                    Log::warning('Unverified Stripe payment success attempt blocked', ['gateway_id' => $gateway_id]);
+                    DB::rollback();
+                    return redirect(route('order.status', ['status' => 'failed']))->with('error', __('Payment could not be verified.'));
+                }
+
+                \Stripe\Stripe::setApiKey($gateway->data['stripe_secret'] ?? '');
+                $checkoutSession = \Stripe\Checkout\Session::retrieve($sessionId);
+                if (($checkoutSession->payment_status ?? '') !== 'paid') {
+                    Log::warning('Incomplete Stripe checkout session rejected', ['session_id' => $sessionId, 'status' => $checkoutSession->payment_status ?? null]);
+                    DB::rollback();
+                    return redirect(route('order.status', ['status' => 'failed']))->with('error', __('Payment has not been completed.'));
+                }
+                $verified = true;
+            }
+
+            // Fail closed if the gateway callback did not explicitly verify payment server-side
+            if (!$verified) {
+                Log::warning('Unverified payment.success hit blocked', ['gateway_id' => $gateway_id, 'namespace' => $gateway->namespace]);
+                DB::rollback();
+                return redirect(route('order.status', ['status' => 'failed']))->with('error', __('Payment verification required.'));
             }
 
             $business = Business::findOrFail(session("business_id"));
             $has_free_subscriptions = Plan::where('subscriptionPrice', '<=', 0)->orWhere('offerPrice', '<=', 0)->first();
 
             if ($plan->subscriptionPrice <= 0 && $has_free_subscriptions) {
+                DB::rollback();
                 return response()->json([
                     'status' => 406,
                     'message' => __('Sorry, you cannot subscribe to a free plan again.'),
@@ -157,14 +194,14 @@ class PaymentController extends Controller
                 'will_expire' => now()->addDays($plan->duration),
             ]);
 
-            session()->forget('gateway_id');
-            session()->forget('plan');
+            session()->forget(['gateway_id', 'plan', 'stripe_checkout_session_id', 'payment_verified']);
 
             DB::commit();
             return redirect(route('order.status', ['status' => 'success']))->with('message', __('New subscription order successfully.'));
 
         } catch (\Exception $e) {
             DB::rollback();
+            Log::error('Payment success verification failed', ['error' => $e->getMessage()]);
             return redirect(route('order.status', ['status' => 'failed']))->with('message', __('Something went wrong!'));
         }
     }
@@ -179,15 +216,38 @@ class PaymentController extends Controller
         DB::beginTransaction();
         try {
 
-            if (!$request->value_a || !$request->value_b || !$request->value_c) {
+            if (!$request->value_a || !$request->value_b || !$request->value_c || !$request->val_id) {
+                DB::rollback();
                 return redirect(route('order.status', ['status' => 'failed']))->with('error', __('Transaction failed, Please try again.'));
             }
 
             $plan = Plan::find($request->value_a);
             $gateway_id = $request->value_b;
+            $gateway = Gateway::find($gateway_id);
 
-            if (!$plan) {
+            if (!$plan || !$gateway) {
+                DB::rollback();
                 return redirect(route('order.status', ['status' => 'failed']))->with('error', __('Transaction failed, Please try again.'));
+            }
+
+            // Server-to-server SSLCommerz transaction validation
+            $isSandbox = strtolower((string) $gateway->mode) === 'sandbox';
+            $valUrl = $isSandbox
+                ? 'https://sandbox.sslcommerz.com/validator/api/validationserverAPI.php'
+                : 'https://securepay.sslcommerz.com/validator/api/validationserverAPI.php';
+
+            $valRes = Http::timeout(10)->get($valUrl, [
+                'val_id' => $request->val_id,
+                'store_id' => $gateway->data['store_id'] ?? '',
+                'store_passwd' => $gateway->data['store_password'] ?? ($gateway->data['store_passwd'] ?? ''),
+                'format' => 'json',
+            ]);
+
+            $valStatus = strtoupper((string) ($valRes->json('status') ?? ''));
+            if (!$valRes->successful() || !in_array($valStatus, ['VALID', 'VALIDATED'], true)) {
+                Log::warning('Unverified SSLCommerz callback rejected', ['val_id' => $request->val_id, 'status' => $valStatus]);
+                DB::rollback();
+                return redirect(route('order.status', ['status' => 'failed']))->with('error', __('Payment could not be verified.'));
             }
 
             $business = Business::findOrFail($request->value_c);

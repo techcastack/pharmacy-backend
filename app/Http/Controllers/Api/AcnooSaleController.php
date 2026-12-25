@@ -135,7 +135,7 @@ class AcnooSaleController extends Controller
             SaleDetails::insert($saleDetails);
 
             if ($party ?? false && $party->phone) {
-                if (env('MESSAGE_ENABLED')) {
+                if (config('app.message_enabled')) {
                     sendMessage($party->phone, saleMessage($sale, $party, $business_name));
                 }
             }

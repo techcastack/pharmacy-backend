@@ -7,10 +7,28 @@ use Illuminate\Support\Facades\Storage;
 
 trait HasUploader
 {
+    private const ALLOWED_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'pdf', 'csv', 'xlsx', 'xls'];
+
+    private function sanitizeExtension($file): string
+    {
+        $ext = strtolower((string) $file->guessExtension() ?: $file->getClientOriginalExtension());
+        if ($ext === 'jpeg') {
+            $ext = 'jpg';
+        }
+        if (! in_array($ext, self::ALLOWED_EXTENSIONS, true)) {
+            $clientExt = strtolower((string) $file->getClientOriginalExtension());
+            if (! in_array($clientExt, self::ALLOWED_EXTENSIONS, true)) {
+                throw new \InvalidArgumentException(__('Unsupported or unsafe file type uploaded.'));
+            }
+            return $clientExt;
+        }
+        return $ext;
+    }
+
     private function upload(Request $request, $input, $oldFile = null, $disk = null)
     {
         $file = $request->file($input);
-        $ext = $file->getClientOriginalExtension();
+        $ext = $this->sanitizeExtension($file);
         $filename = now()->timestamp.'-'.rand(1, 1000).'.'.$ext;
 
         $path = 'uploads/' . date('y') . '/' . date('m') . '/';
@@ -29,7 +47,10 @@ trait HasUploader
     private function uploadWithFileName(Request $request, $input, $oldFile = null, $disk = null)
     {
         $file = $request->file($input);
-        $filename = $file->getClientOriginalName();
+        $ext = $this->sanitizeExtension($file);
+        $base = pathinfo(basename((string) $file->getClientOriginalName()), PATHINFO_FILENAME);
+        $safeBase = preg_replace('/[^A-Za-z0-9._-]/', '_', $base) ?: 'file';
+        $filename = $safeBase.'.'.$ext;
 
         $path = 'files/';
         $filePath = $path.$filename;
@@ -49,7 +70,7 @@ trait HasUploader
          $uploadedFiles = [];
 
         foreach ($request->file($input) as $file) {
-            $ext = $file->getClientOriginalExtension();
+            $ext = $this->sanitizeExtension($file);
             $filename = now()->timestamp . '_' . uniqid() . '.' . $ext;
 
             $path = 'uploads/' . date('y') . '/' . date('m') . '/';

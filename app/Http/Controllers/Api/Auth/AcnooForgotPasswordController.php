@@ -27,7 +27,7 @@ class AcnooForgotPasswordController extends Controller
         ];
 
         try {
-            if (env('QUEUE_MAIL')) {
+            if (config('app.queue_mail')) {
                 Mail::to($request->email)->queue(new PasswordReset($data));
             } else {
                 Mail::to($request->email)->send(new PasswordReset($data));
@@ -72,14 +72,28 @@ class AcnooForgotPasswordController extends Controller
     public function resetPassword(Request $request) : JsonResponse
     {
         $request->validate([
-            'email' => 'required|exists:users,email',
-            'password' => ['required', 'min:4'],
+            'email' => 'required|email|exists:users,email',
+            'code' => 'required|integer',
+            'password' => ['required', 'string', 'min:6'],
         ]);
 
-        $user = User::where('email', $request->email)->first();
+        $user = User::where('email', $request->email)->firstOrFail();
+
+        if (! $user->remember_token || ! hash_equals((string) $user->remember_token, (string) $request->code)) {
+            return response()->json([
+                'message' => __('Invalid verification code.'),
+            ], 422);
+        }
+
+        if (! $user->email_verified_at || now()->greaterThan($user->email_verified_at)) {
+            return response()->json([
+                'message' => __('The verification code has expired.'),
+            ], 422);
+        }
 
         $user->update([
             'password' => bcrypt($request->password),
+            'remember_token' => null,
         ]);
 
         return response()->json([
