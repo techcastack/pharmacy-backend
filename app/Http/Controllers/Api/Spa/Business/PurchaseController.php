@@ -46,10 +46,20 @@ class PurchaseController extends Controller
         $lastStocks = collect();
 
         if (! empty($productIds)) {
-            $lastPurchaseDetails = PurchaseDetails::whereIn('product_id', $productIds)
-                ->whereHas('purchase', fn ($q) => $q->where('business_id', $businessId))
-                ->orderByDesc('id')
-                ->get(['product_id', 'purchase_without_tax', 'purchase_with_tax', 'profit_percent', 'sales_price', 'wholesale_price', 'dealer_price'])
+            $lastPurchaseDetails = PurchaseDetails::query()
+                ->join('purchases', 'purchases.id', '=', 'purchase_details.purchase_id')
+                ->where('purchases.business_id', $businessId)
+                ->whereIn('purchase_details.product_id', $productIds)
+                ->orderByDesc('purchase_details.id')
+                ->get([
+                    'purchase_details.product_id',
+                    'purchase_details.purchase_without_tax',
+                    'purchase_details.purchase_with_tax',
+                    'purchase_details.profit_percent',
+                    'purchase_details.sales_price',
+                    'purchase_details.wholesale_price',
+                    'purchase_details.dealer_price',
+                ])
                 ->unique('product_id')
                 ->keyBy('product_id');
 
