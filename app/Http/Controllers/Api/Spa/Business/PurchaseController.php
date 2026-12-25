@@ -35,14 +35,72 @@ class PurchaseController extends Controller
             $paymentTypes = collect([PaymentType::firstOrCreate(['business_id' => $businessId, 'name' => 'Cash'], ['status' => 1])]);
         }
 
+        $products = Product::with(['category:id,categoryName', 'tax:id,name,rate'])
+            ->where('business_id', $businessId)
+            ->withSum('stocks', 'productStock')
+            ->latest()
+            ->get(['id', 'productName', 'productCode', 'category_id', 'tax_id', 'tax_type', 'images', 'purchase_without_tax', 'purchase_with_tax', 'profit_percent', 'sales_price', 'wholesale_price']);
+
+        $productIds = $products->pluck('id')->all();
+        $lastPurchaseDetails = collect();
+        $lastStocks = collect();
+
+        if (! empty($productIds)) {
+            $lastPurchaseDetails = PurchaseDetails::whereIn('product_id', $productIds)
+                ->whereHas('purchase', fn ($q) => $q->where('business_id', $businessId))
+                ->orderByDesc('id')
+                ->get(['product_id', 'purchase_without_tax', 'purchase_with_tax', 'profit_percent', 'sales_price', 'wholesale_price', 'dealer_price'])
+                ->unique('product_id')
+                ->keyBy('product_id');
+
+            $lastStocks = Stock::where('business_id', $businessId)
+                ->whereIn('product_id', $productIds)
+                ->orderByDesc('id')
+                ->get(['product_id', 'purchase_without_tax', 'purchase_with_tax', 'profit_percent', 'sales_price', 'wholesale_price', 'dealer_price'])
+                ->unique('product_id')
+                ->keyBy('product_id');
+        }
+
+        $products->transform(function (Product $p) use ($lastPurchaseDetails, $lastStocks) {
+            $last = $lastPurchaseDetails->get($p->id) ?? $lastStocks->get($p->id);
+            $p->stocks_sum_product_stock = (float) ($p->stocks_sum_product_stock ?? 0);
+
+            if ($last) {
+                $purWith = (float) ($last->purchase_with_tax ?? 0);
+                $purWithout = (float) ($last->purchase_without_tax ?? 0);
+                $sale = (float) ($last->sales_price ?? 0);
+                $wholesale = (float) ($last->wholesale_price ?? 0);
+                $dealer = (float) ($last->dealer_price ?? 0);
+
+                if ($purWith > 0) {
+                    $p->purchase_with_tax = $purWith;
+                    $p->purchase_without_tax = $purWithout > 0 ? $purWithout : $purWith;
+                } elseif ((float) $p->purchase_with_tax > 0) {
+                    $p->purchase_with_tax = (float) $p->purchase_with_tax;
+                    $p->purchase_without_tax = (float) ($p->purchase_without_tax ?: $p->purchase_with_tax);
+                }
+
+                if (isset($last->profit_percent) && (float) $last->profit_percent != 0.0) {
+                    $p->profit_percent = (float) $last->profit_percent;
+                }
+                if ($sale > 0) {
+                    $p->sales_price = $sale;
+                }
+                if ($wholesale > 0) {
+                    $p->wholesale_price = $wholesale;
+                }
+                $p->setAttribute('dealer_price', $dealer > 0 ? $dealer : (float) ($p->sales_price ?? 0));
+            } else {
+                $p->setAttribute('dealer_price', (float) ($p->sales_price ?? 0));
+            }
+
+            return $p;
+        });
+
         return response()->json([
             'business' => Business::where('id', $businessId)->first(['id', 'companyName', 'address', 'phoneNumber']),
             'suppliers' => Party::where('business_id', $businessId)->where('type', 'Supplier')->latest()->get(['id', 'name', 'phone', 'email', 'due']),
-            'products' => Product::with('category:id,categoryName')
-                ->where('business_id', $businessId)
-                ->withSum('stocks', 'productStock')
-                ->latest()
-                ->get(['id', 'productName', 'productCode', 'category_id', 'images', 'purchase_without_tax', 'purchase_with_tax', 'profit_percent', 'sales_price', 'wholesale_price']),
+            'products' => $products,
             'taxes' => Tax::where('business_id', $businessId)->where('status', 1)->get(['id', 'name', 'rate']),
             'payment_types' => $paymentTypes,
         ]);
@@ -81,7 +139,7 @@ class PurchaseController extends Controller
     {
         abort_if($purchase->business_id !== $request->user()->business_id, 403);
         return response()->json([
-            'data' => $purchase->load(['party', 'payment_type:id,name', 'details.product:id,productName,productCode']),
+            'data' => $purchase->load(['party', 'payment_type:id,name', 'tax:id,name,rate', 'details.product:id,productName,productCode']),
         ]);
     }
 
@@ -127,7 +185,16 @@ class PurchaseController extends Controller
             });
             $tax = !empty($validated['tax_id']) ? Tax::find($validated['tax_id']) : null;
             $effectiveTaxRate = isset($validated['tax_rate']) ? (float) $validated['tax_rate'] : (float) ($tax?->rate ?? 0);
-            $taxAmount = ($subtotal * $effectiveTaxRate) / 100;
+            $invoiceTaxAmount = ($subtotal * $effectiveTaxRate) / 100;
+
+            $itemIncludedTax = collect($validated['items'])->sum(function ($i) {
+                $qty = (float) $i['qty'];
+                $withTax = (float) $i['purchase_with_tax'];
+                $withoutTax = (float) ($i['purchase_without_tax'] ?? $withTax);
+                $schemeDisc = min(100.0, max(0.0, (float) ($i['scheme_discount_pct'] ?? 0)));
+                $diff = max(0.0, $withTax - $withoutTax);
+                return round($diff * $qty * (1.0 - $schemeDisc / 100.0), 2);
+            });
 
             $rawDiscount = (float) ($validated['discountAmount'] ?? 0);
             $discountAmount = ($validated['discount_type'] ?? 'flat') === 'percent'
@@ -135,7 +202,9 @@ class PurchaseController extends Controller
                 : $rawDiscount;
 
             $shipping = (float) ($validated['shipping_charge'] ?? 0);
-            $totalAmount = max(0, $subtotal + $taxAmount - $discountAmount + $shipping);
+            $totalAmount = max(0, $subtotal + $invoiceTaxAmount - $discountAmount + $shipping);
+            // When no invoice-level tax is added on top, store item-level included GST on tax_amount for reporting/print.
+            $storedTaxAmount = $invoiceTaxAmount > 0 ? round($invoiceTaxAmount, 2) : round($itemIncludedTax, 2);
 
             $receiveAmount = (float) ($validated['receive_amount'] ?? $totalAmount);
             $changeAmount = max($receiveAmount - $totalAmount, 0);
@@ -155,7 +224,7 @@ class PurchaseController extends Controller
                 'user_id' => $request->user()->id,
                 'party_id' => $validated['party_id'],
                 'tax_id' => $validated['tax_id'] ?? null,
-                'tax_amount' => $taxAmount,
+                'tax_amount' => $storedTaxAmount,
                 'discountAmount' => $discountAmount,
                 'discount_type' => $validated['discount_type'] ?? 'flat',
                 'discount_percent' => ($validated['discount_type'] ?? 'flat') === 'percent' ? $rawDiscount : 0,
@@ -223,6 +292,17 @@ class PurchaseController extends Controller
                     'expire_date' => $item['expire_date'] ?? null,
                     'mfg_date' => $item['mfg_date'] ?? null,
                 ];
+
+                // Keep product reference prices synced with the latest purchase entry for prefill.
+                Product::where('business_id', $businessId)
+                    ->where('id', $item['product_id'])
+                    ->update([
+                        'purchase_without_tax' => $unitWithoutTax,
+                        'purchase_with_tax' => $unitWithTax,
+                        'profit_percent' => $item['profit_percent'] ?? 0,
+                        'sales_price' => $item['sales_price'],
+                        'wholesale_price' => $item['wholesale_price'] ?? $item['sales_price'],
+                    ]);
             }
 
             PurchaseDetails::insert($details);
